@@ -79,7 +79,7 @@ async def mcp_endpoint(
     return JSONResponse(reply)
 
 
-@router.api_route("/mcp", methods=["GET", "DELETE"], response_model=None)
+@router.api_route("/mcp", methods=["GET", "DELETE"], response_model=None, include_in_schema=False)
 async def mcp_no_stream() -> Response:
     # Serveur sans état et sans flux SSE : la spécification prévoit 405 dans ce cas.
     return Response(status_code=405, headers={"Allow": "POST"})

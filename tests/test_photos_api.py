@@ -83,7 +83,7 @@ def test_agent_contract_paths_exist_in_app(tmp_path: Path) -> None:
         secrets_key=SecretStr("ab" * 32),
     )
     app = create_app(settings, None)  # type: ignore[arg-type]
-    routes = {(getattr(r, "path", ""), m) for r in app.routes for m in getattr(r, "methods", ())}
+    generated = app.openapi()["paths"]
     for path, operations in spec["paths"].items():
         for method in operations:
-            assert (path, method.upper()) in routes, (path, method)
+            assert method in generated.get(path, {}), (path, method)
