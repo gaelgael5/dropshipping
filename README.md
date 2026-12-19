@@ -20,7 +20,7 @@ L'application écoute sur <http://localhost:8000> (port côté hôte réglable p
 |---|---|
 | `ATELIER_DATABASE_URL` | chaîne de connexion PostgreSQL (obligatoire) |
 | `ATELIER_IMAGES_ROOT` | racine du volume d'images, doit être inscriptible (obligatoire) |
-| `ATELIER_CAPTURE_TOKEN` | jeton du raccourci de capture (obligatoire) |
+| `ATELIER_CAPTURE_TOKEN` | jeton d'origine du capteur « Gael », lu tant qu'il n'a pas de jeton ; ensuite géré sur l'écran Capteurs (facultatif) |
 | `ATELIER_PUBLIC_URL` | adresse publique annoncée aux clients OAuth/MCP, sans `/` final (facultative) |
 | `ATELIER_SECRETS_KEY` | clef maîtresse du coffre de secrets, 64 caractères hexadécimaux (obligatoire ; à sauvegarder à part de la base) |
 | `ATELIER_HTTP_HOST` / `ATELIER_HTTP_PORT` | adresse d'écoute (défaut `127.0.0.1:8000`) |

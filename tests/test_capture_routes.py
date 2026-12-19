@@ -9,6 +9,7 @@ import pytest
 from pydantic import SecretStr
 
 from atelier.app import create_app
+from atelier.capturers.service import resolve_seed_owner_token
 from atelier.config import Settings
 from atelier.web.pages import PAGE_SIZE
 
@@ -23,6 +24,8 @@ async def client(tmp_path: Path, migrated_pool: asyncpg.Pool) -> AsyncIterator[h
         capture_token=SecretStr(TOKEN),
         secrets_key=SecretStr("ab" * 32),
     )
+    # Comme au démarrage réel (__main__) : le jeton d'origine devient celui de Gael.
+    await resolve_seed_owner_token(migrated_pool, TOKEN)
     app = create_app(settings, migrated_pool)
     transport = httpx.ASGITransport(app=app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:

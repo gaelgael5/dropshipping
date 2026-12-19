@@ -11,6 +11,9 @@ API_KEY_PREFIX = "atl_key_"
 ACCESS_TOKEN_PREFIX = "atl_at_"  # noqa: S105 — préfixe public, pas un secret
 REFRESH_TOKEN_PREFIX = "atl_rt_"  # noqa: S105 — préfixe public, pas un secret
 AUTH_CODE_PREFIX = "atl_code_"
+# Préfixe distinct des clefs d'API : un jeton de capteur ne doit jamais être pris pour
+# une clef MCP, et une fuite se reconnaît pour ce qu'elle ouvre (la seule capture).
+CAPTURE_TOKEN_PREFIX = "atl_cap_"  # noqa: S105 — préfixe public, pas un secret
 _TOKEN_BYTES = 32  # 256 bits : impossible à deviner, d'où une simple empreinte en base
 
 

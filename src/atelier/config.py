@@ -16,7 +16,7 @@ _PUBLIC_URL_RE = re.compile(
 
 
 class Settings(BaseSettings):
-    # Aucune valeur par défaut pour la base, le volume et le jeton : un défaut
+    # Aucune valeur par défaut pour la base et le volume : un défaut
     # « pratique » (localhost, /tmp...) ferait démarrer l'atelier contre une
     # ressource qui n'est pas la sienne au lieu d'échouer. Seuls l'adresse
     # d'écoute et les délais ont un défaut, car ils ne désignent aucune ressource.
@@ -24,7 +24,11 @@ class Settings(BaseSettings):
 
     database_url: SecretStr
     images_root: Path
-    capture_token: SecretStr
+    # Jeton d'origine du capteur « Gael », lu au démarrage tant que ce capteur n'a pas
+    # encore de jeton (voir resolve_seed_owner_token). Facultatif : une fois amorcé ou
+    # régénéré depuis l'écran Capteurs, il ne sert plus — l'exiger encore forcerait à
+    # garder dans l'environnement un jeton peut-être révoqué.
+    capture_token: SecretStr | None = None
     # Clef maîtresse du coffre de secrets : 32 octets en hexadécimal. Hors base, pour
     # qu'une sauvegarde ou une base volée ne livre aucun secret. La perdre rend le
     # coffre illisible : elle se sauvegarde à part, jamais avec la base.

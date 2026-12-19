@@ -28,7 +28,8 @@ services:
     environment:
       ATELIER_DATABASE_URL: postgresql://atelier:${ATELIER_DB_PASSWORD:?définir ATELIER_DB_PASSWORD}@db:5432/atelier
       ATELIER_IMAGES_ROOT: /data/images
-      ATELIER_CAPTURE_TOKEN: ${ATELIER_CAPTURE_TOKEN:?définir ATELIER_CAPTURE_TOKEN}
+      # Facultatif : jeton d'origine du capteur « Gael », lu tant qu'il n'a pas de jeton.
+      ATELIER_CAPTURE_TOKEN: ${ATELIER_CAPTURE_TOKEN:-}
       ATELIER_SECRETS_KEY: ${ATELIER_SECRETS_KEY:?définir ATELIER_SECRETS_KEY}
       ATELIER_HTTP_HOST: 0.0.0.0
       # Facultative : adresse publique annoncée aux clients OAuth/MCP (claude.ai).

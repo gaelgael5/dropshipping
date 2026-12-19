@@ -1,0 +1,15 @@
+<div class="dialog-form">
+  <h2>{{ "Nouveau jeton" if regenerated else "Capteur créé" }} — {{ name }}</h2>
+  <p class="msg msg-ok" role="status"><strong>Copiez ce jeton maintenant : il ne sera plus jamais affiché.</strong>
+  {% if regenerated %}L'ancien jeton ne fonctionne plus.{% endif %}</p>
+  <input id="capturer-token" class="code-big" readonly value="{{ token }}" onclick="this.select()">
+  <div class="dialog-actions">
+    {# Le presse-papiers n'est accessible qu'en HTTPS ou en local : à défaut, le jeton
+       reste sélectionné pour une copie à la main. #}
+    <button type="button" class="secondary" onclick="
+      const f = document.getElementById('capturer-token'); f.select();
+      (navigator.clipboard ? navigator.clipboard.writeText(f.value) : Promise.reject())
+        .then(() => { this.textContent = 'Copié'; }, () => { this.textContent = 'Sélectionné : Ctrl+C'; });">Copier</button>
+    <button type="button" onclick="window.location.reload()">Fermer</button>
+  </div>
+</div>

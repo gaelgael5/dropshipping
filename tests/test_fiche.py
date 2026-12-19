@@ -21,11 +21,12 @@ from atelier.candidates.fields import FieldValueError
 from atelier.candidates.url_normalizer import InvalidUrlError
 from atelier.images.photos import resolve_add_candidate_photo
 from atelier.images.store import ImageStore
+from tests.capturer_helpers import OWNER_CAPTURER_ID
 from tests.images_helpers import make_image_bytes
 
 
 async def _capture(pool: asyncpg.Pool, url: str = "https://temu.com/p/1.html") -> int:
-    return (await resolve_capture_url(pool, url)).candidate_id
+    return (await resolve_capture_url(pool, OWNER_CAPTURER_ID, url)).candidate_id
 
 
 async def test_update_field_stores_only_that_field(migrated_pool: asyncpg.Pool) -> None:

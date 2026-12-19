@@ -8,6 +8,7 @@ import structlog
 import uvicorn
 
 from atelier.app import create_app
+from atelier.capturers.service import resolve_seed_owner_token
 from atelier.config import Settings, load_settings
 from atelier.db import db_open_pool
 from atelier.errors import StartupError
@@ -39,6 +40,10 @@ async def _serve(settings: Settings) -> None:
     try:
         applied = await resolve_apply_migrations(pool, MIGRATIONS_DIR)
         log.info("demarrage", migrations_appliquees=applied)
+        # Après les migrations : la table des capteurs doit exister. Le secret n'est
+        # déballé qu'ici, pour être aussitôt réduit à son empreinte.
+        token = settings.capture_token
+        await resolve_seed_owner_token(pool, token.get_secret_value() if token else None)
         app = create_app(settings, pool)
         config = uvicorn.Config(app, host=settings.http_host, port=settings.http_port)
         await uvicorn.Server(config).serve()

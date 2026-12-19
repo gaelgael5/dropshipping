@@ -52,7 +52,8 @@ def test_load_settings_missing_variables_names_each_one(monkeypatch: pytest.Monk
     with pytest.raises(StartupError) as exc:
         load_settings()
     assert "ATELIER_DATABASE_URL" in str(exc.value)
-    assert "ATELIER_CAPTURE_TOKEN" in str(exc.value)
+    # Le jeton d'origine est facultatif depuis les capteurs : il n'est lu qu'à l'amorçage.
+    assert "ATELIER_CAPTURE_TOKEN" not in str(exc.value)
 
 
 def test_load_settings_invalid_value_does_not_echo_secrets(

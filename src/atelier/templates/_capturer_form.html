@@ -1,0 +1,11 @@
+<form class="dialog-form" hx-post="/capturers" hx-target="#dialog-body">
+  <h2>Ajouter un capteur</h2>
+  {% if error %}<p class="msg msg-error" role="alert">{{ error }}</p>{% endif %}
+  <label for="f-name">Nom</label>
+  <input id="f-name" name="name" required maxlength="100" value="{{ name }}" placeholder="Prénom du freelance">
+  <p class="hint">Son jeton personnel sera affiché une seule fois, juste après.</p>
+  <div class="dialog-actions">
+    <button type="button" class="secondary" onclick="this.closest('dialog').close()">Annuler</button>
+    <button type="submit">Ajouter</button>
+  </div>
+</form>

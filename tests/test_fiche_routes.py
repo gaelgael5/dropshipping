@@ -11,6 +11,7 @@ from pydantic import SecretStr
 from atelier.app import create_app
 from atelier.candidates.capture import resolve_capture_url
 from atelier.config import Settings
+from tests.capturer_helpers import OWNER_CAPTURER_ID
 
 
 @pytest.fixture
@@ -29,7 +30,7 @@ async def client(tmp_path: Path, migrated_pool: asyncpg.Pool) -> AsyncIterator[h
 
 
 async def _capture(pool: asyncpg.Pool, url: str = "https://temu.com/p/1.html") -> int:
-    return (await resolve_capture_url(pool, url)).candidate_id
+    return (await resolve_capture_url(pool, OWNER_CAPTURER_ID, url)).candidate_id
 
 
 async def test_fiche_page_shows_fields_links_and_photos(

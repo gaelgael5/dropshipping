@@ -44,23 +44,36 @@ async def db_find_site(conn: _Conn, domains: list[str]) -> SiteRef | None:
     return SiteRef(row["id"], row["domain"]) if row else None
 
 
-async def db_insert_candidate(conn: _Conn) -> int:
-    return await conn.fetchval("INSERT INTO candidates DEFAULT VALUES RETURNING id")  # type: ignore[no-any-return]
+async def db_insert_captured_candidate(conn: _Conn, captured_by: int) -> int:
+    # now() est l'heure de début de transaction : la candidate et son premier lien,
+    # écrits dans la même transaction, portent exactement le même horodatage de capture.
+    return await conn.fetchval(  # type: ignore[no-any-return]
+        "INSERT INTO candidates (captured_by, captured_at) VALUES ($1, now()) RETURNING id",
+        captured_by,
+    )
 
 
-async def db_insert_link_if_new(
-    conn: _Conn, candidate_id: int, url: str, normalized_url: str, site_id: int | None
+async def db_insert_captured_link_if_new(
+    conn: _Conn,
+    candidate_id: int,
+    url: str,
+    normalized_url: str,
+    site_id: int | None,
+    captured_by: int,
 ) -> bool:
     # ON CONFLICT DO NOTHING plutôt qu'attraper la violation d'unicité : une
     # violation avorterait la transaction entière, alors qu'ici le doublon est un
     # cas normal que l'appelant traite.
     inserted = await conn.fetchval(
-        "INSERT INTO purchase_links (candidate_id, url, normalized_url, site_id)"
-        " VALUES ($1, $2, $3, $4) ON CONFLICT (normalized_url) DO NOTHING RETURNING id",
+        "INSERT INTO purchase_links"
+        " (candidate_id, url, normalized_url, site_id, captured_by, captured_at)"
+        " VALUES ($1, $2, $3, $4, $5, now())"
+        " ON CONFLICT (normalized_url) DO NOTHING RETURNING id",
         candidate_id,
         url,
         normalized_url,
         site_id,
+        captured_by,
     )
     return inserted is not None
 

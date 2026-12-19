@@ -8,6 +8,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from atelier.candidates.capture import resolve_capture_url
 from atelier.candidates.repository import CandidateRow, db_list_candidates
 from atelier.candidates.url_normalizer import InvalidUrlError
+from atelier.capturers.service import db_get_owner_id
 from atelier.web.templating import templates
 
 router = APIRouter(tags=["pages"], default_response_class=HTMLResponse)
@@ -58,8 +59,13 @@ async def show_more_rows(request: Request, before: Annotated[int, Query(gt=0)]) 
 
 @router.post("/capture", response_model=None)
 async def submit_capture(request: Request, url: Annotated[str, Form()] = "") -> Response:
+    pool = request.app.state.pool
+    # L'interface n'est ouverte qu'au propriétaire (les jetons de capteur n'y donnent
+    # pas accès) : une capture saisie ici est donc la sienne.
+    async with pool.acquire() as conn:
+        owner_id = await db_get_owner_id(conn)
     try:
-        result = await resolve_capture_url(request.app.state.pool, url)
+        result = await resolve_capture_url(pool, owner_id, url)
     except InvalidUrlError as exc:
         rows, next_before = await _load_page(request, None)
         return templates.TemplateResponse(

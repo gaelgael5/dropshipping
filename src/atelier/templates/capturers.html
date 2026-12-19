@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Capteurs — Atelier d'annonces{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Capteurs</h1>
+  <div class="actions">
+    <button type="button" hx-get="/capturers/new" hx-target="#dialog-body"
+            hx-on::after-request="if (event.detail.successful) document.getElementById('dialog').showModal()">+ Ajouter un capteur</button>
+  </div>
+</div>
+<p class="muted small">Les personnes autorisées à envoyer des captures. Chacune a son jeton
+personnel, à passer dans l'en-tête <code>X-Capture-Token</code> de l'appel de capture. Le jeton
+n'ouvre que la capture : ni cette interface, ni la surface MCP.</p>
+
+<div class="table-wrap">
+  <table class="queue-table secrets-table">
+    <thead>
+      <tr><th>Nom</th><th>Jeton</th><th class="num">Captures</th><th>Créé le</th>
+          <th>Dernière capture</th><th>État</th><th></th></tr>
+    </thead>
+    <tbody>
+    {% for c in capturers %}
+      <tr id="capturer-{{ c.id }}">
+        <td>{{ c.name }}{% if c.is_owner %} <span class="badge">propriétaire</span>{% endif %}</td>
+        <td>{% if c.token_prefix %}<code class="small">{{ c.token_prefix }}…</code>
+            {% elif c.has_token %}<span class="muted small">jeton d'origine</span>
+            {% else %}<span class="muted small">aucun</span>{% endif %}</td>
+        <td class="num">{{ c.capture_count }}</td>
+        <td class="small">{{ c.created_at.strftime("%d/%m/%Y") }}</td>
+        <td class="small">{{ c.last_used_at.strftime("%d/%m/%Y %H:%M") if c.last_used_at else "jamais" }}</td>
+        <td>{% if c.disabled_at %}<span class="badge">désactivé le {{ c.disabled_at.strftime("%d/%m/%Y") }}</span>
+            {% else %}<span class="badge badge-ok">actif</span>{% endif %}</td>
+        <td class="row-actions">{% if not c.disabled_at %}
+          <button type="button" class="link" hx-post="/capturers/{{ c.id }}/token" hx-target="#dialog-body"
+                  hx-confirm="Régénérer le jeton de « {{ c.name }} » ? L'ancien cessera aussitôt de fonctionner."
+                  hx-on::after-request="if (event.detail.successful) document.getElementById('dialog').showModal()">{{ "Régénérer le jeton" if c.has_token else "Créer un jeton" }}</button>
+          <button type="button" class="link-danger" hx-post="/capturers/{{ c.id }}/disable"
+                  hx-confirm="Désactiver « {{ c.name }} » ? Ses appels seront refusés immédiatement ; ses captures restent à son nom.">Désactiver</button>
+        {% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<dialog id="dialog" class="dialog"><div id="dialog-body"></div></dialog>
+{% endblock %}

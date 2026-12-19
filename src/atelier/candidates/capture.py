@@ -24,8 +24,11 @@ class _AlreadyKnown(Exception):
     """Interne : annule la transaction quand le lien existe déjà."""
 
 
-async def resolve_capture_url(pool: asyncpg.Pool, raw_url: str) -> CaptureResult:
+async def resolve_capture_url(pool: asyncpg.Pool, capturer_id: int, raw_url: str) -> CaptureResult:
     """Crée une candidate et son premier lien, ou rend celle qui porte déjà ce lien.
+
+    La candidate et le lien créés sont attribués à `capturer_id`. Une URL déjà connue
+    ne change rien : elle reste au capteur qui l'a capturée en premier.
 
     Lève InvalidUrlError si la chaîne n'est pas une URL. Seuls l'URL et le site
     sont renseignés : rien d'autre ne peut faire échouer une capture.
@@ -41,9 +44,9 @@ async def resolve_capture_url(pool: asyncpg.Pool, raw_url: str) -> CaptureResult
                 # d'unicité tranche. Une lecture préalable laisserait passer deux
                 # captures simultanées de la même URL.
                 async with conn.transaction():
-                    candidate_id = await repo.db_insert_candidate(conn)
-                    if not await repo.db_insert_link_if_new(
-                        conn, candidate_id, url.original, url.normalized, site_id
+                    candidate_id = await repo.db_insert_captured_candidate(conn, capturer_id)
+                    if not await repo.db_insert_captured_link_if_new(
+                        conn, candidate_id, url.original, url.normalized, site_id, capturer_id
                     ):
                         raise _AlreadyKnown
             except _AlreadyKnown:
@@ -52,6 +55,11 @@ async def resolve_capture_url(pool: asyncpg.Pool, raw_url: str) -> CaptureResult
                     log.info("capture_deja_connue", candidate_id=existing.id)
                     return CaptureResult(existing.id, existing.title, created=False)
                 continue
-            log.info("capture_creee", candidate_id=candidate_id, site_connu=site_id is not None)
+            log.info(
+                "capture_creee",
+                candidate_id=candidate_id,
+                capteur_id=capturer_id,
+                site_connu=site_id is not None,
+            )
             return CaptureResult(candidate_id, None, created=True)
     raise RuntimeError(f"capture instable après {_MAX_ATTEMPTS} essais : {url.normalized}")
