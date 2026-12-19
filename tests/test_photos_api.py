@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -71,3 +72,18 @@ async def test_upload_errors_are_readable(
     assert bad.status_code == 422 and "image" in bad.json()["error"]
     missing = await _upload(client, 999, {"X-Api-Key": key})
     assert missing.status_code == 404
+
+
+def test_agent_contract_paths_exist_in_app(tmp_path: Path) -> None:
+    # Le contrat publié (contracts/) doit décrire des routes réelles de l'application.
+    spec = json.loads((Path(__file__).parents[1] / "contracts/agent.openapi.json").read_text())
+    settings = Settings(
+        database_url=SecretStr("postgresql://u:p@h/atelier"),
+        images_root=tmp_path,
+        secrets_key=SecretStr("ab" * 32),
+    )
+    app = create_app(settings, None)  # type: ignore[arg-type]
+    routes = {(getattr(r, "path", ""), m) for r in app.routes for m in getattr(r, "methods", ())}
+    for path, operations in spec["paths"].items():
+        for method in operations:
+            assert (path, method.upper()) in routes, (path, method)

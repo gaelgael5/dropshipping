@@ -1,0 +1,54 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Atelier d'annonces — surface agent (MCP et dépôt de visuel)",
+    "version": "1.0.0",
+    "description": "Routes HTTP utilisées par un agent connecté à l'atelier. Les outils MCP eux-mêmes se décrivent par tools/list (nom, description, inputSchema, annotations) : c'est la source de vérité de leurs arguments. L'article « Surface MCP » (docflow, Contrats d'interface) porte les garanties."
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": { "type": "http", "scheme": "bearer", "description": "Jeton OAuth (Claude web) ou clef d'API de la page Connecteurs." },
+      "apiKey": { "type": "apiKey", "in": "header", "name": "X-Api-Key", "description": "Clef d'API (atl_key_…), pour passer par un relais qui retire Authorization." }
+    },
+    "schemas": {
+      "Error": { "type": "object", "required": ["error"], "properties": { "error": { "type": "string" } } }
+    }
+  },
+  "security": [{ "bearer": [] }, { "apiKey": [] }],
+  "paths": {
+    "/mcp": {
+      "post": {
+        "summary": "Point d'entrée MCP (JSON-RPC 2.0, HTTP « streamable » sans état ni flux)",
+        "description": "Méthodes : initialize, ping, tools/list, tools/call. Une erreur métier d'outil est rendue comme résultat (isError: true) et non comme erreur de protocole. Les lots JSON-RPC sont refusés.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object" } } } },
+        "responses": {
+          "200": { "description": "Réponse JSON-RPC." },
+          "202": { "description": "Notification acceptée (pas de réponse)." },
+          "400": { "description": "JSON invalide ou lot refusé." },
+          "401": { "description": "Accréditation absente ou invalide ; en-tête WWW-Authenticate vers les métadonnées OAuth." },
+          "403": { "description": "Origine de navigateur refusée." }
+        }
+      }
+    },
+    "/api/candidates/{candidate_id}/photos": {
+      "post": {
+        "summary": "Déposer un visuel d'article pour une candidate",
+        "description": "Rendue par l'outil get_photo_upload_url. Même accréditation que /mcp. L'image est vérifiée et normalisée (JPEG, 2048 px au plus) ; 20 Mo au plus.",
+        "parameters": [{ "name": "candidate_id", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+        "requestBody": {
+          "required": true,
+          "content": { "multipart/form-data": { "schema": { "type": "object", "required": ["file"],
+            "properties": { "file": { "type": "string", "contentMediaType": "application/octet-stream" } } } } }
+        },
+        "responses": {
+          "201": { "description": "Visuel enregistré.", "content": { "application/json": { "schema": {
+            "type": "object", "required": ["photo_id", "candidate_id", "kind"],
+            "properties": { "photo_id": { "type": "integer" }, "candidate_id": { "type": "integer" }, "kind": { "const": "visuel" } } } } } },
+          "401": { "description": "Accréditation absente ou invalide.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "404": { "description": "Candidate introuvable.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } },
+          "422": { "description": "Fichier qui n'est pas une image exploitable, ou trop lourd.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } } }
+        }
+      }
+    }
+  }
+}
