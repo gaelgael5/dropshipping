@@ -121,9 +121,10 @@ async def _upload_url(ctx: ToolContext, args: dict[str, Any]) -> Any:
     if cid is None:
         raise ToolInputError("« candidate_id » est obligatoire")
     return {
-        "upload_url": f"{ctx.public_base}/candidates/{cid}/photos",
+        "upload_url": f"{ctx.public_base}/api/candidates/{cid}/photos",
         "method": "POST",
         "encoding": "multipart/form-data, fichier dans le champ « file »",
+        "auth": "la même que pour /mcp : Authorization: Bearer <jeton> ou X-Api-Key",
         "note": "Le fichier passe par HTTP, jamais par un appel d'outil.",
     }
 
@@ -172,7 +173,9 @@ WRITE_TOOLS = (
         "start_photo_generation",
         "Lance la génération de la photo portée (asynchrone) et rend un job_id à suivre avec"
         " get_generation_status. Sans argument optionnel : premier visuel, référence par"
-        " défaut, prompt de la candidate. Le même appel répété rend le même traitement.",
+        " défaut, prompt de la candidate. Répété aux mêmes entrées, rend le traitement"
+        " existant tant qu'il est en attente, en cours ou réussi (already_requested) ;"
+        " après un échec, en crée un nouveau.",
         _schema(
             {
                 "candidate_id": _ID,
@@ -205,8 +208,9 @@ WRITE_TOOLS = (
     ),
     Tool(
         "get_photo_upload_url",
-        "Rend l'URL HTTP où déposer un visuel pour une candidate (multipart, champ « file »)."
-        " Les images ne passent jamais par un appel d'outil.",
+        "Rend l'URL HTTP où déposer un visuel pour une candidate (POST multipart, champ"
+        " « file », même authentification que /mcp). Les images ne passent jamais par un"
+        " appel d'outil.",
         _schema({"candidate_id": _ID}, ["candidate_id"]),
         _upload_url,
     ),

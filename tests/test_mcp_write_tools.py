@@ -163,7 +163,7 @@ async def test_generation_start_is_idempotent_and_status_readable(
 
 async def test_upload_url_points_to_http_api(ctx: ToolContext) -> None:
     _, data = await _call(ctx, "get_photo_upload_url", {"candidate_id": 5})
-    assert data["upload_url"] == "https://atelier.test/candidates/5/photos"
+    assert data["upload_url"] == "https://atelier.test/api/candidates/5/photos"
 
 
 async def test_validation_by_mcp_equals_interface_report(
