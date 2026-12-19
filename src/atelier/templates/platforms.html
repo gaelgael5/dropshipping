@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Plateformes — Atelier d'annonces{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Plateformes de vente</h1></div>
+<p class="muted small">Chaque plateforme a ses limites de longueur : la rédaction assistée les respecte, et chaque
+candidate peut avoir un texte par plateforme. Rien n'est publié depuis l'atelier.</p>
+{% if error %}<p class="msg msg-error" role="alert">{{ error }}</p>{% endif %}
+{% if platforms %}
+<div class="table-wrap">
+  <table class="queue-table">
+    <thead><tr><th>Plateforme</th><th>Identifiant</th><th class="num">Titre max</th><th class="num">Description max</th><th></th></tr></thead>
+    <tbody>
+    {% for p in platforms %}
+      <tr><td>{{ p.label }}</td><td><code class="small">{{ p.slug }}</code></td>
+        <td class="num">{{ p.title_max }}</td><td class="num">{{ p.description_max }}</td>
+        <td class="row-actions"><form method="post" action="/platforms/{{ p.slug }}/delete"
+              onsubmit="return confirm('Retirer {{ p.label }} ?')"><button type="submit" class="link-danger">Retirer</button></form></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="empty">Aucune plateforme. Ajoutez celle où vous publiez, avec ses longueurs maximales.</p>
+{% endif %}
+<h2>Ajouter une plateforme</h2>
+<form method="post" action="/platforms" class="filters">
+  <label>Nom <input name="label" required maxlength="100"></label>
+  <label>Identifiant <input name="slug" required maxlength="40" pattern="[a-z0-9][a-z0-9_\-]*" placeholder="ex. vinted"></label>
+  <label>Titre max <input name="title_max" type="number" min="10" max="1000" required></label>
+  <label>Description max <input name="description_max" type="number" min="50" max="50000" required></label>
+  <button type="submit">Ajouter</button>
+</form>
+{% endblock %}

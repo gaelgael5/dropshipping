@@ -60,23 +60,26 @@ def _sentence(exc: Exception) -> str:
 async def show_providers(request: Request) -> HTMLResponse:
     async with request.app.state.pool.acquire() as conn:
         providers = await registry.db_list_providers(conn)
-        image_order = await order.db_get_order(conn, "image")
+        orders = {usage: await order.db_get_order(conn, usage) for usage in order.USAGES}
     refs = set(await _secret_refs(request))
     return templates.TemplateResponse(
         request, "providers.html",
         {"providers": providers, "present_refs": refs, "kinds": registry.KINDS,
-         "image_order": image_order, "order_error": None},
+         "orders": orders, "usage_labels": USAGE_LABELS},
     )  # fmt: skip
 
 
-@router.post("/providers/order/image", response_model=None)
-async def set_image_order(
-    request: Request, principal: FormStr = "", fallback: FormStr = ""
+USAGE_LABELS = {"image": "Génération des photos portées", "texte": "Rédaction des annonces"}
+
+
+@router.post("/providers/order/{usage}", response_model=None)
+async def set_order(
+    request: Request, usage: str, principal: FormStr = "", fallback: FormStr = ""
 ) -> Response:
-    # Le principal est choisi ici par Gael, jamais par défaut dans le code (ticket).
+    # Le principal est choisi ici par Gael, jamais par défaut dans le code (tickets).
     try:
         async with request.app.state.pool.acquire() as conn:
-            await order.db_set_order(conn, "image", principal, fallback or None)
+            await order.db_set_order(conn, usage, principal, fallback or None)
     except order.OrderError as exc:
         return HTMLResponse(f'<p class="msg msg-error" role="alert">{_sentence(exc)}</p>')
     return _done()

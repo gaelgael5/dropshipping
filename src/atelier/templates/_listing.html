@@ -1,0 +1,39 @@
+{# Section remplacée en entier : changement de plateforme, enregistrement, rédaction. #}
+<section class="capture" id="listing">
+  <h2>Annonce</h2>
+  {% if not platforms %}
+  <p class="muted">Aucune plateforme de vente : ajoutez-en une (nom et longueurs maximales) sur la page <a href="/platforms">Plateformes</a>.</p>
+  {% else %}
+  <label class="small">Plateforme
+    <select name="platform" hx-get="/candidates/{{ candidate_id }}/listing" hx-target="#listing" hx-swap="outerHTML">
+      {% for p in platforms %}<option value="{{ p.slug }}"{% if p.slug == platform.slug %} selected{% endif %}>{{ p.label }}</option>{% endfor %}
+    </select>
+  </label>
+  {% if listing_error %}<p class="msg msg-error" role="alert">{{ listing_error }}</p>{% endif %}
+  {% if listing_ok %}<p class="msg msg-ok" role="status">{{ listing_ok }}</p>{% endif %}
+  {% if needs_confirmation %}
+  <div class="msg msg-error" role="alert">
+    <p>Un titre ou une description existe déjà pour {{ platform.label }}. Le remplacer par une nouvelle proposition ?</p>
+    <button type="button" hx-post="/candidates/{{ candidate_id }}/listing/{{ platform.slug }}/draft" hx-vals='{"confirm": "1"}'
+            hx-target="#listing" hx-swap="outerHTML">Remplacer</button>
+    <button type="button" class="secondary" hx-get="/candidates/{{ candidate_id }}/listing?platform={{ platform.slug }}"
+            hx-target="#listing" hx-swap="outerHTML">Garder le texte actuel</button>
+  </div>
+  {% endif %}
+  <form class="generation-form" hx-post="/candidates/{{ candidate_id }}/listing/{{ platform.slug }}" hx-target="#listing" hx-swap="outerHTML">
+    <label>Titre ({{ platform.title_max }} caractères au plus)
+      <input name="title" maxlength="{{ platform.title_max }}" value="{{ listing.get('title') or '' }}">
+    </label>
+    <label>Description ({{ platform.description_max }} caractères au plus)
+      <textarea name="description" rows="8" maxlength="{{ platform.description_max }}">{{ listing.get('description') or '' }}</textarea>
+    </label>
+    <div class="dialog-actions">
+      <button type="submit" class="secondary">Enregistrer</button>
+      <button type="button" hx-post="/candidates/{{ candidate_id }}/listing/{{ platform.slug }}/draft"
+              hx-target="#listing" hx-swap="outerHTML" hx-indicator="#draft-wait-{{ candidate_id }}">Rédiger une proposition</button>
+      <span id="draft-wait-{{ candidate_id }}" class="htmx-indicator small muted">Rédaction en cours…</span>
+    </div>
+    {% if listing.get('drafted_by') %}<p class="small muted">Dernière proposition : {{ listing.drafted_by }} ({{ listing.drafted_model }}).</p>{% endif %}
+  </form>
+  {% endif %}
+</section>

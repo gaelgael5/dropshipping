@@ -129,7 +129,7 @@ async def test_providers_page_sets_order_and_refuses_same_fallback(
     client: httpx.AsyncClient, migrated_pool: asyncpg.Pool
 ) -> None:
     page = (await client.get("/providers")).text
-    assert "génération de photos est bloquée" in page
+    assert "génération des photos portées bloquée" in page
     bad = await client.post(
         "/providers/order/image", data={"principal": "gemini", "fallback": "gemini"}
     )
@@ -139,4 +139,4 @@ async def test_providers_page_sets_order_and_refuses_same_fallback(
     )
     assert ok.status_code == 204 and ok.headers["hx-redirect"] == "/providers"
     page = (await client.get("/providers")).text
-    assert "génération de photos est bloquée" not in page
+    assert "génération des photos portées bloquée" not in page
