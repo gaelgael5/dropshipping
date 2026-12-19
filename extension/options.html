@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>Configuration — capture</title>
+  <link rel="stylesheet" href="popup.css">
+  <style>main { max-width: 480px; margin: 24px auto; }</style>
+</head>
+<body>
+  <main>
+    <h1>Configuration</h1>
+    <form id="config">
+      <label for="baseUrl">Adresse de l'atelier</label>
+      <input id="baseUrl" name="baseUrl" type="url" required placeholder="https://atelier.exemple.fr">
+      <label for="token">Jeton personnel</label>
+      <input id="token" name="token" type="password" required autocomplete="off">
+      <p class="hint">Le jeton est donné une seule fois, à la création du capteur, sur l'écran Capteurs de l'atelier.</p>
+      <button type="submit">Enregistrer</button>
+    </form>
+    <p id="status" role="status"></p>
+  </main>
+  <script type="module" src="options.js"></script>
+</body>
+</html>

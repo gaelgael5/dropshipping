@@ -5,7 +5,7 @@ from typing import Annotated, Any
 
 import structlog
 from fastapi import APIRouter, Header, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException
 
@@ -128,11 +128,37 @@ def _response(result: CaptureResult) -> JSONResponse:
     return JSONResponse(body, status_code=201 if result.created else 200)
 
 
+# CORS ouvert, sur CET appel seulement : l'extension l'appelle depuis sa propre
+# origine (chrome-extension://…) sans aucune permission d'hôte, ce qui lui évite
+# de demander l'accès à des sites. Sans risque ici : l'authentification passe par
+# un en-tête que seul le détenteur du jeton peut poser, jamais par un cookie, donc
+# une page tierce n'obtient rien de plus qu'avec un appel direct.
+_CORS = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "POST",
+    "Access-Control-Allow-Headers": f"{CAPTURE_TOKEN_HEADER}, Content-Type",
+    "Access-Control-Max-Age": "600",
+}
+
+
+@router.options("/capture")
+async def capture_preflight() -> Response:
+    return Response(status_code=204, headers=_CORS)
+
+
 @router.post("/capture")
 async def create_capture(
     request: Request,
     x_capture_token: Annotated[str | None, Header(alias=CAPTURE_TOKEN_HEADER)] = None,
 ) -> JSONResponse:
+    response = await _create_capture(request, x_capture_token)
+    # Sur TOUTES les réponses, refus compris : sans cet en-tête, le navigateur
+    # masquerait un 401 à l'extension, qui ne pourrait pas dire « jeton refusé ».
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    return response
+
+
+async def _create_capture(request: Request, x_capture_token: str | None) -> JSONResponse:
     # Le jeton est vérifié AVANT de lire le corps : un appel non authentifié reçoit
     # la même réponse quelle que soit l'URL, sans rien révéler de ce qui est connu.
     # Absent, inconnu ou désactivé : même réponse, pour ne pas dire à un tiers qu'un

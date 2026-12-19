@@ -294,3 +294,33 @@ async def test_response_matches_published_contract(client: httpx.AsyncClient) ->
     assert set(created["photos"]) == set(photos["required"])
     details = spec["components"]["schemas"]["CaptureDetails"]["properties"]
     assert set(details) == set(CAPTURE_FIELDS) | {"url", "raw"}
+
+
+async def test_preflight_allows_extension_origin_with_token_header(
+    client: httpx.AsyncClient,
+) -> None:
+    reply = await client.options(
+        "/api/capture",
+        headers={
+            "Origin": "chrome-extension://abcdef",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "x-capture-token",
+        },
+    )
+    assert reply.status_code == 204
+    assert reply.headers["access-control-allow-origin"] == "*"
+    assert "X-Capture-Token" in reply.headers["access-control-allow-headers"]
+    assert "access-control-allow-credentials" not in reply.headers
+
+
+@pytest.mark.parametrize("token", [TOKEN, "faux"])
+async def test_every_capture_response_is_readable_cross_origin(
+    client: httpx.AsyncClient, token: str
+) -> None:
+    # Un 401 illisible ferait croire à l'extension que l'atelier est injoignable.
+    reply = await client.post("/api/capture", json={"url": URL}, headers={"X-Capture-Token": token})
+    assert reply.headers["access-control-allow-origin"] == "*"
+
+
+async def test_cors_is_limited_to_the_capture_call(client: httpx.AsyncClient) -> None:
+    assert "access-control-allow-origin" not in (await client.get("/capturers")).headers

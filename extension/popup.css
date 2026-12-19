@@ -1,0 +1,12 @@
+:root { color-scheme: light dark; --ok: #1a7f37; --ko: #cf222e; --muted: #6e7781; }
+body { font: 14px/1.4 system-ui, sans-serif; margin: 0; min-width: 300px; max-width: 380px; }
+main { padding: 12px 14px; }
+#status { font-weight: 600; margin: 0 0 6px; }
+#status.ok { color: var(--ok); }
+#status.ko { color: var(--ko); }
+#details { margin: 0; padding-left: 18px; }
+.hint, .footer { color: var(--muted); font-size: 12px; }
+.footer { margin: 10px 0 0; }
+label { display: block; margin: 12px 0 4px; font-weight: 600; }
+input { width: 100%; box-sizing: border-box; padding: 6px; font: inherit; }
+button { margin-top: 14px; padding: 6px 14px; font: inherit; }
