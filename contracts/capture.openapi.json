@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Atelier d'annonces — appel de capture",
-    "version": "2.0.0",
-    "description": "Contrat de POST /api/capture, utilisé par le raccourci du téléphone (JSON, URL seule) et par l'extension navigateur (multipart, avec photos). Version 2.0.0 : capture enrichie. Compatible avec la 1.x : un envoi {\"url\"} et les clés candidate_id, title, created, message ne changent pas."
+    "version": "2.1.0",
+    "description": "Contrat de POST /api/capture, utilisé par le raccourci du téléphone (JSON, URL seule) et par l'extension navigateur (multipart, avec photos). Version 2.0.0 : capture enrichie. Compatible avec la 1.x : un envoi {\"url\"} et les clés candidate_id, title, created, message ne changent pas. Version 2.1.0 : appel ouvert au CORS (préflight OPTIONS, Access-Control-Allow-Origin: * sur toutes les réponses), pour l'extension navigateur sans permission d'hôte."
   },
   "paths": {
     "/api/capture": {
@@ -16,7 +16,9 @@
             "in": "header",
             "required": true,
             "description": "Jeton personnel du capteur (écran Capteurs). Jamais en paramètre d'URL. N'ouvre que cet appel.",
-            "schema": { "type": "string" }
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "requestBody": {
@@ -24,50 +26,120 @@
           "description": "Corps limité à 64 Mo. Au-delà : 413.",
           "content": {
             "application/json": {
-              "schema": { "$ref": "#/components/schemas/CaptureDetails" }
+              "schema": {
+                "$ref": "#/components/schemas/CaptureDetails"
+              }
             },
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "required": ["capture"],
+                "required": [
+                  "capture"
+                ],
                 "properties": {
                   "capture": {
                     "type": "string",
                     "contentMediaType": "application/json",
-                    "contentSchema": { "$ref": "#/components/schemas/CaptureDetails" },
+                    "contentSchema": {
+                      "$ref": "#/components/schemas/CaptureDetails"
+                    },
                     "description": "Le même objet que l'envoi JSON, sérialisé."
                   },
                   "photos": {
                     "type": "array",
                     "description": "Fichiers image, dans l'ordre d'affichage voulu (ordre conservé). 30 au plus ; au-delà, chacune est refusée. 20 Mo au plus par photo.",
-                    "items": { "type": "string", "contentMediaType": "application/octet-stream" }
+                    "items": {
+                      "type": "string",
+                      "contentMediaType": "application/octet-stream"
+                    }
                   }
                 }
               },
-              "encoding": { "capture": { "contentType": "application/json, text/plain" } }
+              "encoding": {
+                "capture": {
+                  "contentType": "application/json, text/plain"
+                }
+              }
             }
           }
         },
         "responses": {
           "201": {
             "description": "Candidate créée.",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CaptureOutcome" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureOutcome"
+                }
+              }
+            }
           },
           "200": {
             "description": "URL déjà connue : rien n'a été créé ni modifié, photos non traitées.",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CaptureOutcome" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptureOutcome"
+                }
+              }
+            }
           },
           "401": {
             "description": "Jeton absent, inconnu ou désactivé : même réponse dans les trois cas.",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "413": {
             "description": "Corps trop volumineux ; le message donne la limite.",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "422": {
             "description": "URL absente ou invalide, corps illisible, partie « capture » absente.",
-            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" } } }
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      },
+      "options": {
+        "summary": "Préflight CORS",
+        "description": "Autorise l'appel depuis n'importe quelle origine, sans cookie : l'authentification repose sur l'en-tête X-Capture-Token. Limité à cet appel ; le reste de l'atelier n'envoie aucun en-tête CORS.",
+        "responses": {
+          "204": {
+            "description": "Préflight accepté.",
+            "headers": {
+              "Access-Control-Allow-Origin": {
+                "schema": {
+                  "const": "*"
+                }
+              },
+              "Access-Control-Allow-Methods": {
+                "schema": {
+                  "const": "POST"
+                }
+              },
+              "Access-Control-Allow-Headers": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "Contient X-Capture-Token et Content-Type."
+              }
+            }
           }
         }
       }
@@ -77,80 +149,262 @@
     "schemas": {
       "CaptureDetails": {
         "type": "object",
-        "required": ["url"],
+        "required": [
+          "url"
+        ],
         "description": "Seule l'URL est obligatoire. Un champ facultatif mal formé est écarté et signalé dans ignored_fields, sans faire échouer la capture. Un champ inconnu est signalé de même (une extension plus récente que le serveur reste utilisable). null équivaut à absent.",
         "properties": {
-          "url": { "type": "string", "description": "URL de la page produit." },
-          "title": { "type": ["string", "null"], "maxLength": 200 },
-          "description": { "type": ["string", "null"], "maxLength": 5000 },
-          "composition": { "type": ["string", "null"], "maxLength": 1000 },
+          "url": {
+            "type": "string",
+            "description": "URL de la page produit."
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 5000
+          },
+          "composition": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 1000
+          },
           "price": {
-            "type": ["string", "number", "null"],
+            "type": [
+              "string",
+              "number",
+              "null"
+            ],
             "description": "Prix d'ACHAT affiché, ≥ 0, deux décimales au plus (ex. \"12.50\"). Enregistré sur le lien d'achat, jamais comme prix de vente."
           },
-          "currency": { "type": ["string", "null"], "pattern": "^[A-Za-z]{3}$", "description": "Code ISO 4217, ex. EUR." },
+          "currency": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "pattern": "^[A-Za-z]{3}$",
+            "description": "Code ISO 4217, ex. EUR."
+          },
           "sizes": {
-            "type": ["array", "null"],
+            "type": [
+              "array",
+              "null"
+            ],
             "maxItems": 50,
             "items": {
               "type": "object",
-              "required": ["label"],
+              "required": [
+                "label"
+              ],
               "properties": {
-                "label": { "type": "string", "maxLength": 20 },
-                "available": { "type": ["boolean", "null"], "description": "null = le site ne le dit pas ; seules les tailles à true entrent dans les tailles disponibles de la fiche." },
-                "ships_from": { "type": ["string", "null"], "maxLength": 50, "description": "Origine d'expédition affichée par le site, telle quelle. Rien n'en est déduit." }
+                "label": {
+                  "type": "string",
+                  "maxLength": 20
+                },
+                "available": {
+                  "type": [
+                    "boolean",
+                    "null"
+                  ],
+                  "description": "null = le site ne le dit pas ; seules les tailles à true entrent dans les tailles disponibles de la fiche."
+                },
+                "ships_from": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "maxLength": 50,
+                  "description": "Origine d'expédition affichée par le site, telle quelle. Rien n'en est déduit."
+                }
               }
             }
           },
-          "shop_name": { "type": ["string", "null"], "maxLength": 200, "description": "Boutique ou marque affichée par le site d'achat (fait du fournisseur, pas la marque de vente)." },
-          "site_item_id": { "type": ["string", "null"], "maxLength": 100, "description": "Identifiant de l'article sur le site d'achat." },
-          "missing_fields": { "type": ["array", "null"], "maxItems": 50, "items": { "type": "string", "maxLength": 50 }, "description": "Champs que l'extension n'a pas trouvés sur la page." },
-          "extension_version": { "type": ["string", "null"], "maxLength": 50 },
-          "adapter_name": { "type": ["string", "null"], "maxLength": 50, "description": "Ex. shein." },
-          "adapter_version": { "type": ["string", "null"], "maxLength": 50 },
-          "raw": { "description": "Données brutes lues sur la page, n'importe quelle valeur JSON. Conservées telles quelles, jamais interprétées." }
+          "shop_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 200,
+            "description": "Boutique ou marque affichée par le site d'achat (fait du fournisseur, pas la marque de vente)."
+          },
+          "site_item_id": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 100,
+            "description": "Identifiant de l'article sur le site d'achat."
+          },
+          "missing_fields": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "maxItems": 50,
+            "items": {
+              "type": "string",
+              "maxLength": 50
+            },
+            "description": "Champs que l'extension n'a pas trouvés sur la page."
+          },
+          "extension_version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50
+          },
+          "adapter_name": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50,
+            "description": "Ex. shein."
+          },
+          "adapter_version": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "maxLength": 50
+          },
+          "raw": {
+            "description": "Données brutes lues sur la page, n'importe quelle valeur JSON. Conservées telles quelles, jamais interprétées."
+          }
         }
       },
       "CaptureOutcome": {
         "type": "object",
-        "required": ["candidate_id", "title", "created", "message", "first_captured_by", "saved_fields", "ignored_fields", "photos"],
+        "required": [
+          "candidate_id",
+          "title",
+          "created",
+          "message",
+          "first_captured_by",
+          "saved_fields",
+          "ignored_fields",
+          "photos"
+        ],
         "properties": {
-          "candidate_id": { "type": "integer" },
-          "title": { "type": ["string", "null"] },
-          "created": { "type": "boolean" },
-          "message": { "type": "string", "description": "Phrase à afficher telle quelle à la personne qui capture." },
-          "first_captured_by": { "type": ["string", "null"], "description": "Nom du capteur qui avait capturé l'article en premier ; null quand created = true." },
+          "candidate_id": {
+            "type": "integer"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "created": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string",
+            "description": "Phrase à afficher telle quelle à la personne qui capture."
+          },
+          "first_captured_by": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Nom du capteur qui avait capturé l'article en premier ; null quand created = true."
+          },
           "saved_fields": {
             "type": "array",
-            "items": { "enum": ["title", "description", "composition", "shop_name", "site_item_id", "price", "currency", "sizes"] }
+            "items": {
+              "enum": [
+                "title",
+                "description",
+                "composition",
+                "shop_name",
+                "site_item_id",
+                "price",
+                "currency",
+                "sizes"
+              ]
+            }
           },
           "ignored_fields": {
             "type": "array",
             "items": {
               "type": "object",
-              "required": ["field", "reason"],
-              "properties": { "field": { "type": "string" }, "reason": { "type": "string" } }
+              "required": [
+                "field",
+                "reason"
+              ],
+              "properties": {
+                "field": {
+                  "type": "string"
+                },
+                "reason": {
+                  "type": "string"
+                }
+              }
             }
           },
           "photos": {
             "type": "object",
-            "required": ["processed", "accepted", "rejected", "duplicates"],
+            "required": [
+              "processed",
+              "accepted",
+              "rejected",
+              "duplicates"
+            ],
             "properties": {
-              "processed": { "type": "boolean", "description": "false quand l'URL était déjà connue : aucune photo n'a été regardée." },
+              "processed": {
+                "type": "boolean",
+                "description": "false quand l'URL était déjà connue : aucune photo n'a été regardée."
+              },
               "accepted": {
                 "type": "array",
                 "items": {
                   "type": "object",
-                  "required": ["index", "photo_id"],
-                  "properties": { "index": { "type": "integer", "description": "Position dans l'envoi, à partir de 0." }, "photo_id": { "type": "integer" } }
+                  "required": [
+                    "index",
+                    "photo_id"
+                  ],
+                  "properties": {
+                    "index": {
+                      "type": "integer",
+                      "description": "Position dans l'envoi, à partir de 0."
+                    },
+                    "photo_id": {
+                      "type": "integer"
+                    }
+                  }
                 }
               },
               "rejected": {
                 "type": "array",
                 "items": {
                   "type": "object",
-                  "required": ["index", "filename", "reason"],
-                  "properties": { "index": { "type": "integer" }, "filename": { "type": "string" }, "reason": { "type": "string" } }
+                  "required": [
+                    "index",
+                    "filename",
+                    "reason"
+                  ],
+                  "properties": {
+                    "index": {
+                      "type": "integer"
+                    },
+                    "filename": {
+                      "type": "string"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  }
                 }
               },
               "duplicates": {
@@ -158,8 +412,18 @@
                 "description": "Photos aux octets identiques à une précédente de la même capture : une seule est gardée.",
                 "items": {
                   "type": "object",
-                  "required": ["index", "same_as"],
-                  "properties": { "index": { "type": "integer" }, "same_as": { "type": "integer" } }
+                  "required": [
+                    "index",
+                    "same_as"
+                  ],
+                  "properties": {
+                    "index": {
+                      "type": "integer"
+                    },
+                    "same_as": {
+                      "type": "integer"
+                    }
+                  }
                 }
               }
             }
@@ -168,8 +432,14 @@
       },
       "Error": {
         "type": "object",
-        "required": ["error"],
-        "properties": { "error": { "type": "string" } }
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "string"
+          }
+        }
       }
     }
   }
