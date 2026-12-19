@@ -14,6 +14,9 @@ RUN uv sync --frozen --no-dev --no-install-project
 
 COPY src ./src
 RUN uv sync --frozen --no-dev
+# L'extension voyage avec l'atelier : la page « Extension » sert toujours le paquet
+# qui correspond au code déployé.
+COPY extension ./extension
 
 # Le répertoire est créé dans l'image avec le bon propriétaire : un volume
 # nommé monté dessus hérite de ces droits à sa création. Sans cela il

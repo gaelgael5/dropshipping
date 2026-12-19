@@ -63,7 +63,7 @@ async def test_enriched_capture_saves_fields_photos_and_provenance(
         "currency": "EUR", "shop_name": "Boutique X", "site_item_id": "sw9",
         "sizes": [{"label": "S", "available": True, "ships_from": "FR"},
                   {"label": "M", "available": False}],
-        "missing_fields": ["description"], "extension_version": "0.1.0",
+        "missing_fields": ["description"], "extension_version": "0.3.0",
         "adapter_name": "shein", "adapter_version": "2", "raw": {"h1": "Robe longue"},
     }  # fmt: skip
     reply = await _send(client, meta, [("a.png", make_image_bytes())])
@@ -94,7 +94,7 @@ async def test_enriched_capture_saves_fields_photos_and_provenance(
     }
     assert (link["shop_name"], link["site_item_id"]) == ("Boutique X", "sw9")
     record = await migrated_pool.fetchrow("SELECT * FROM captures WHERE candidate_id = $1", cid)
-    assert record["extension_version"] == "0.1.0" and record["adapter_version"] == "2"
+    assert record["extension_version"] == "0.3.0" and record["adapter_version"] == "2"
     assert json.loads(record["raw"]) == {"h1": "Robe longue"}
     assert record["missing_fields"] == ["description"]
 
@@ -324,3 +324,18 @@ async def test_every_capture_response_is_readable_cross_origin(
 
 async def test_cors_is_limited_to_the_capture_call(client: httpx.AsyncClient) -> None:
     assert "access-control-allow-origin" not in (await client.get("/capturers")).headers
+
+
+@pytest.mark.parametrize("version", ["0.2.0", "abc"])
+async def test_old_extension_is_asked_to_update(client: httpx.AsyncClient, version: str) -> None:
+    reply = await client.post(
+        "/api/capture",
+        json={"url": URL, "extension_version": version},
+        headers={"X-Capture-Token": TOKEN},
+    )
+    assert reply.status_code == 426 and "page Extension" in reply.json()["error"]
+
+
+async def test_phone_without_version_is_not_asked_to_update(client: httpx.AsyncClient) -> None:
+    reply = await client.post("/api/capture", json={"url": URL}, headers={"X-Capture-Token": TOKEN})
+    assert reply.status_code == 201

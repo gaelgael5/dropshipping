@@ -200,3 +200,13 @@ def test_rewrite_handles_escaped_ampersand() -> None:
     doc = '<img src="https://c/x.jpg?a=1&amp;b=2"><img src="https://c/y.jpg">'
     out = rewrite_images(doc, [("https://c/x.jpg?a=1&b=2", "pages/p/1.jpg")])
     assert out == '<img src="/media/pages/p/1.jpg"><img src="https://c/y.jpg">'
+
+
+@pytest.mark.parametrize("version", ["0.2.0", None, "x.y"])
+async def test_old_or_unknown_extension_version_is_asked_to_update(
+    client: httpx.AsyncClient, migrated_pool: asyncpg.Pool, token: str, version: str | None
+) -> None:
+    reply = await _push(client, token, meta={"extension_version": version})
+    assert reply.status_code == 426
+    assert "0.3.0" in reply.json()["error"] and "page Extension" in reply.json()["error"]
+    assert await migrated_pool.fetchval("SELECT count(*) FROM pushed_pages") == 0

@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Extension — Atelier d'annonces{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Extension « Pousser une page »</h1>
+  {% if version %}<div class="actions"><a class="button" href="/extension/download">Télécharger la version {{ version }}</a></div>{% endif %}
+</div>
+{% if not version %}
+<p class="msg msg-error" role="alert">Le paquet de l'extension est introuvable sur ce serveur.</p>
+{% endif %}
+<p class="muted small">Pour Chrome, Edge ou Brave. Clic droit sur une page → « Pousser sur le site » : la page et ses images
+arrivent dans l'atelier (menu Pages). Versions acceptées : {{ minimum }} et plus récentes.</p>
+
+<section class="capture">
+  <h2>Adresse à saisir dans l'extension</h2>
+  <div class="capture-row">
+    <input id="atelier-address" class="code-big" readonly value="{{ address }}" onclick="this.select()">
+    <button type="button" class="secondary" onclick="
+      const f = document.getElementById('atelier-address'); f.select();
+      (navigator.clipboard ? navigator.clipboard.writeText(f.value) : Promise.reject())
+        .then(() => { this.textContent = 'Copiée'; }, () => { this.textContent = 'Sélectionnée : Ctrl+C'; });">Copier</button>
+  </div>
+  <p class="small muted">Le freelance doit pouvoir joindre cette adresse depuis son poste.</p>
+</section>
+
+<section class="capture">
+  <h2>Procédure à transmettre au freelance</h2>
+  <ol class="guide">
+    <li><strong>Décompresser</strong> le fichier reçu : on obtient un dossier <code>atelier-extension</code>. Le garder à un endroit fixe (ne pas le supprimer ensuite).</li>
+    <li>Dans Chrome, ouvrir l'adresse <code>chrome://extensions</code> et activer <strong>Mode développeur</strong> (interrupteur en haut à droite).</li>
+    <li>Cliquer sur <strong>Charger l'extension non empaquetée</strong> et choisir le dossier <code>atelier-extension</code>.</li>
+    <li>Épingler l'extension : icône en forme de pièce de puzzle → punaise à côté de « Atelier d'annonces — pousser une page ».</li>
+    <li>Cliquer sur l'icône de l'extension → <strong>Configuration</strong>, puis saisir :
+      <ul><li>l'<strong>adresse de l'atelier</strong> ci-dessus ;</li>
+          <li>le <strong>jeton personnel</strong>, que vous lui transmettez (à créer sur la page <a href="/capturers">Capteurs</a>, il n'est affiché qu'une fois).</li></ul>
+      puis <strong>Enregistrer</strong>.</li>
+    <li>Sur la page d'un article : <strong>clic droit → « Pousser sur le site »</strong>. Un clic sur l'icône affiche ensuite le résultat (« Page reçue, N image(s) ») ou la raison d'un échec.</li>
+  </ol>
+  <p class="small muted">Chrome affiche parfois un avertissement sur les extensions en mode développeur : il peut être ignoré pour cette extension.</p>
+</section>
+
+<section class="capture">
+  <h2>Mettre à jour</h2>
+  <ol class="guide">
+    <li>Télécharger ici la nouvelle version et la transmettre au freelance.</li>
+    <li>Le freelance remplace le contenu de son dossier <code>atelier-extension</code> par celui du nouveau fichier.</li>
+    <li>Dans <code>chrome://extensions</code>, il clique sur la flèche circulaire <strong>Actualiser</strong> de l'extension. Sa configuration est conservée.</li>
+  </ol>
+  <p class="small muted">Une extension trop ancienne est refusée par l'atelier avec un message qui demande cette mise à jour.</p>
+</section>
+{% endblock %}

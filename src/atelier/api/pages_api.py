@@ -17,11 +17,14 @@ from starlette.formparsers import MultiPartException
 from atelier.api.capturer_upload import (
     CAPTURE_TOKEN_HEADER,
     CORS_HEADERS,
+    UPDATE_STATUS,
     BodyTooLargeError,
+    extension_too_old,
     limit_label,
     read_bounded_body,
     replay,
     resolve_authenticated_capturer,
+    update_message,
 )
 from atelier.pages.service import (
     MAX_PAGE_BYTES,
@@ -105,6 +108,11 @@ async def push_page(
         )
     except (json.JSONDecodeError, UnicodeDecodeError, MultiPartException, _BadPush) as exc:
         return _json({"error": str(exc) or "envoi illisible"}, 422)
+    version = _text(meta, "extension_version", 50)
+    if extension_too_old(version):
+        # Refus explicite plutôt qu'un stockage silencieux : une vieille extension
+        # n'envoie pas ce que l'analyse attend, et la personne doit le savoir.
+        return _json({"error": update_message(version)}, UPDATE_STATUS)
     try:
         result = await resolve_store_pushed_page(
             request.app.state.pool, request.app.state.image_store, capturer_id, meta["url"],

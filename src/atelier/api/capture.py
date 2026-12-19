@@ -12,11 +12,14 @@ from starlette.formparsers import MultiPartException
 from atelier.api.capturer_upload import (
     CAPTURE_TOKEN_HEADER,
     CORS_HEADERS,
+    UPDATE_STATUS,
     BodyTooLargeError,
+    extension_too_old,
     limit_label,
     read_bounded_body,
     replay,
     resolve_authenticated_capturer,
+    update_message,
 )
 from atelier.candidates.capture import CaptureResult, resolve_capture
 from atelier.candidates.capture_payload import CaptureRequestError, parse_capture_details
@@ -143,6 +146,10 @@ async def _create_capture(request: Request, x_capture_token: str | None) -> JSON
              f" {MAX_PHOTOS} au plus)"},
             status_code=422,
         )  # fmt: skip
+    # Seules les extensions déclarent une version (le raccourci du téléphone n'en
+    # envoie pas) : une extension trop ancienne est invitée à se mettre à jour.
+    if details.extension_version is not None and extension_too_old(details.extension_version):
+        return JSONResponse({"error": update_message(details.extension_version)}, UPDATE_STATUS)
     try:
         result = await resolve_capture(
             request.app.state.pool, request.app.state.image_store, capturer_id, details, photos

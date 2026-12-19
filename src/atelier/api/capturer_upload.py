@@ -76,3 +76,28 @@ def replay(request: Request, body: bytes) -> Request:
         return {"type": "http.request", "body": body, "more_body": False}
 
     return Request(request.scope, receive)
+
+
+# Version d'extension en dessous de laquelle un envoi est refusé avec une demande de
+# mise à jour : 0.3.0 est la première qui pousse la page complète (clic droit).
+MIN_EXTENSION_VERSION = "0.3.0"
+UPDATE_STATUS = 426  # « Upgrade Required » : l'envoi est refusé, la cause est la version
+
+
+def _version_tuple(version: str) -> tuple[int, ...] | None:
+    parts = version.strip().split(".")
+    return tuple(int(p) for p in parts) if all(p.isdigit() for p in parts) else None
+
+
+def extension_too_old(version: str | None) -> bool:
+    """Vrai si la version est absente, illisible ou antérieure au minimum."""
+    current = _version_tuple(version or "")
+    minimum = _version_tuple(MIN_EXTENSION_VERSION)
+    return current is None or minimum is None or current < minimum
+
+
+def update_message(version: str | None) -> str:
+    return (
+        f"Extension trop ancienne ({version or 'version inconnue'}) : installez la version"
+        f" {MIN_EXTENSION_VERSION} ou plus récente, depuis la page Extension de l'atelier."
+    )
