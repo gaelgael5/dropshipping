@@ -26,10 +26,13 @@ async function grantGesture() {
 
 async function push({ gesture = true } = {}) {
   if (gesture) await (await grantGesture()).close();
-  await worker.evaluate(async () => {
+  const started = await worker.evaluate(async () => {
     const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
-    return globalThis.__atelierPushForTest(tab);
+    // Sans geste, activeTab n'est pas accordé : l'extension ne voit même pas l'adresse
+    // de l'onglet, et rien ne part.
+    return { sawUrl: Boolean(tab && tab.url), state: await globalThis.__atelierPushForTest(tab) };
   });
+  if (!started.sawUrl && started.state === null) return { ok: false, kind: "no-access", text: "aucun accès à la page" };
   const url = page.url();
   for (let i = 0; i < 100; i += 1) {
     const state = await worker.evaluate(async (u) => (await chrome.storage.session.get(`push:${u}`))[`push:${u}`], url);
@@ -86,7 +89,7 @@ check("page d'un autre site, sans image", plain.ok && plain.text === "Page reçu
 // 7. Sans geste de la personne : aucun accès à la page, donc aucun envoi.
 await page.goto(`http://boutique-fictive.test/robe.html?run=${RUN}&v=sans-geste`);
 const noGesture = await push({ gesture: false });
-check("sans geste : aucun accès à la page, rien envoyé", !noGesture.ok, noGesture.text);
+check("sans geste : aucun accès à la page, rien envoyé", noGesture.kind === "no-access", noGesture.text);
 
 // 8. Jeton refusé.
 await configure(ATELIER, "atl_cap_mauvais");
