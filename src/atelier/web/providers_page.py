@@ -11,6 +11,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 
+from atelier.generation import order
 from atelier.providers import registry
 from atelier.vault import service as vault
 from atelier.web.templating import templates
@@ -59,11 +60,26 @@ def _sentence(exc: Exception) -> str:
 async def show_providers(request: Request) -> HTMLResponse:
     async with request.app.state.pool.acquire() as conn:
         providers = await registry.db_list_providers(conn)
+        image_order = await order.db_get_order(conn, "image")
     refs = set(await _secret_refs(request))
     return templates.TemplateResponse(
         request, "providers.html",
-        {"providers": providers, "present_refs": refs, "kinds": registry.KINDS},
+        {"providers": providers, "present_refs": refs, "kinds": registry.KINDS,
+         "image_order": image_order, "order_error": None},
     )  # fmt: skip
+
+
+@router.post("/providers/order/image", response_model=None)
+async def set_image_order(
+    request: Request, principal: FormStr = "", fallback: FormStr = ""
+) -> Response:
+    # Le principal est choisi ici par Gael, jamais par défaut dans le code (ticket).
+    try:
+        async with request.app.state.pool.acquire() as conn:
+            await order.db_set_order(conn, "image", principal, fallback or None)
+    except order.OrderError as exc:
+        return HTMLResponse(f'<p class="msg msg-error" role="alert">{_sentence(exc)}</p>')
+    return _done()
 
 
 @router.get("/providers/new")

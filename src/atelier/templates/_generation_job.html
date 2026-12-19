@@ -1,0 +1,19 @@
+{# Une ligne de traitement : se redemande toutes les 2 s tant qu'il n'est pas fini,
+   puis cesse (fragment sans hx-trigger). #}
+<li id="job-{{ job.id }}" class="job"
+    {% if not job.finished %}hx-get="/generations/{{ job.id }}" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  <span class="small">Traitement n° {{ job.id }} — {{ job.created_at.strftime("%d/%m %H:%M") }}</span>
+  <span class="badge {{ 'badge-ok' if job.status == 'reussi' else ('badge-err' if job.status in ('erreur', 'expire') else '') }}">{{ labels[job.status] }}</span>
+  {% if job.status == "reussi" and job.photo_path %}
+    <div class="job-result">
+      <img src="{{ url_for_media(job.photo_path) }}" alt="Photo portée {{ job.id }}" loading="lazy">
+      <p class="small">Produite par <code>{{ job.provider }}</code>.
+        <button type="button" class="link" hx-get="/candidates/{{ job.candidate_id }}/generation?from_photo={{ job.photo_id }}"
+                hx-target="#generation" hx-swap="outerHTML">Rejouer avec ces entrées</button></p>
+    </div>
+  {% elif job.status in ("erreur", "expire") %}
+    <p class="small msg msg-error">{{ job.error }}</p>
+    <button type="button" class="link" hx-post="/generations/{{ job.id }}/retry"
+            hx-target="#job-{{ job.id }}" hx-swap="outerHTML">Relancer</button>
+  {% endif %}
+</li>

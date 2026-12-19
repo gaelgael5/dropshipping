@@ -1,0 +1,31 @@
+{# Section remplacée en entier après une demande ou un rejeu. #}
+<section class="capture" id="generation">
+  <h2>Photo portée</h2>
+  {% if gen_error %}<p class="msg msg-error" role="alert">{{ gen_error }}</p>{% endif %}
+  {% if not gen_form.visuals %}
+  <p class="muted">Aucun visuel source : déposez d'abord un visuel de l'article (section Photos).</p>
+  {% else %}
+  <form hx-post="/candidates/{{ candidate_id }}/generations" hx-target="#generation" hx-swap="outerHTML" class="generation-form">
+    {% if replaying %}<p class="small muted">Rejeu : entrées reprises de la photo choisie, modifiez celle que vous voulez.</p>{% endif %}
+    <label>Visuel source
+      <select name="source_photo_id">
+        {% for id, path in gen_form.visuals %}<option value="{{ id }}"{% if id == gen_form.source_photo_id %} selected{% endif %}>Visuel n° {{ id }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Photo de référence
+      <select name="reference_id">
+        {% for id, label in gen_form.references %}<option value="{{ id }}"{% if id == gen_form.reference_id %} selected{% endif %}>{{ label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Prompt
+      <textarea name="prompt" rows="4">{{ gen_values.get("prompt", gen_form.prompt) }}</textarea>
+    </label>
+    <button type="submit">Générer la photo portée</button>
+  </form>
+  {% endif %}
+  {% if jobs %}
+  <ul class="jobs">
+    {% for job in jobs %}{% include "_generation_job.html" %}{% endfor %}
+  </ul>
+  {% endif %}
+</section>

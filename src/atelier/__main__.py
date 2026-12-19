@@ -4,15 +4,20 @@ import asyncio
 import logging
 import sys
 
+import asyncpg
 import structlog
 import uvicorn
+from fastapi import FastAPI
 
 from atelier.app import create_app
 from atelier.capturers.service import resolve_seed_owner_token
 from atelier.config import Settings, load_settings
 from atelier.db import db_open_pool
 from atelier.errors import StartupError
+from atelier.generation.worker import GenerationWorker
 from atelier.migrations_runner import MIGRATIONS_DIR, resolve_apply_migrations
+from atelier.providers.base import ProviderClient
+from atelier.providers.registry import ProviderSettings, resolve_client
 from atelier.storage import file_check_images_root_writable
 
 log = structlog.get_logger(__name__)
@@ -45,10 +50,27 @@ async def _serve(settings: Settings) -> None:
         token = settings.capture_token
         await resolve_seed_owner_token(pool, token.get_secret_value() if token else None)
         app = create_app(settings, pool)
-        config = uvicorn.Config(app, host=settings.http_host, port=settings.http_port)
-        await uvicorn.Server(config).serve()
+        worker = _generation_worker(app, pool)
+        # Reprise des traitements interrompus AVANT d'ouvrir le serveur : un seul
+        # processus sert l'atelier, rien d'autre ne peut les mener à cet instant.
+        await worker.recover()
+        task = asyncio.create_task(worker.run_loops(), name="generation-worker")
+        try:
+            config = uvicorn.Config(app, host=settings.http_host, port=settings.http_port)
+            await uvicorn.Server(config).serve()
+        finally:
+            task.cancel()
     finally:
         await pool.close()
+
+
+def _generation_worker(app: FastAPI, pool: asyncpg.Pool) -> GenerationWorker:
+    cipher, store = app.state.secret_cipher, app.state.image_store
+
+    async def client_for(settings: ProviderSettings) -> ProviderClient:
+        return await resolve_client(pool, cipher, settings)
+
+    return GenerationWorker(pool, store, client_for, app.state.generation_wakeup)
 
 
 def main() -> int:

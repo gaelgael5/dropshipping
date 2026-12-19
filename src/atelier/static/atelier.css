@@ -140,3 +140,9 @@ button.secondary { background: #eef1f6; color: var(--fg); }
 .filters label { display: flex; flex-direction: column; font-size: 0.85rem; gap: 0.2rem; }
 a.button { display: inline-block; padding: 0.4rem 0.8rem; border-radius: 6px; text-decoration: none; border: 1px solid currentColor; }
 details summary { cursor: pointer; list-style: none; }
+/* Photo portée : formulaire en colonne, traitements en liste. */
+.generation-form { display: grid; gap: 0.6rem; max-width: 640px; }
+.generation-form label { display: grid; gap: 0.2rem; font-size: 0.9rem; }
+.jobs { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: 0.6rem; }
+.job { border: 1px solid #e3e7ee; border-radius: 6px; padding: 0.5rem 0.75rem; }
+.job-result img { max-width: 220px; height: auto; display: block; margin-top: 0.4rem; border-radius: 4px; }

@@ -25,6 +25,7 @@ from atelier.candidates.fields import (
 )
 from atelier.candidates.url_normalizer import InvalidUrlError
 from atelier.web.categories_page import tree_options
+from atelier.web.generation_page import generation_context
 from atelier.web.photos import photos_view
 from atelier.web.templating import templates
 
@@ -60,6 +61,7 @@ async def show_candidate(request: Request, candidate_id: int) -> HTMLResponse:
     context["options"] = await tree_options(request)
     context["current_category_id"] = context["candidate"]["category_id"]  # type: ignore[index]
     context["proposal"] = []
+    context.update(await generation_context(request, candidate_id))
     return templates.TemplateResponse(request, "candidate.html", context)
 
 

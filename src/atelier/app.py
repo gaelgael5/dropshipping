@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 
 import asyncpg
@@ -17,6 +18,7 @@ from atelier.web import (
     captures_page,
     categories_page,
     connectors_page,
+    generation_page,
     pages,
     photos,
     providers_page,
@@ -40,6 +42,8 @@ def create_app(settings: Settings, pool: asyncpg.Pool) -> FastAPI:
     app.state.pool = pool
     app.state.image_store = ImageStore(settings.images_root)
     app.state.secret_cipher = SecretCipher(settings.secrets_key_bytes())
+    # Réveille le worker de génération dès qu'un traitement est mis en file.
+    app.state.generation_wakeup = asyncio.Event()
     app.mount("/static", StaticFiles(directory=_PACKAGE_DIR / "static"), name="static")
     # Une surface = un routeur : pages HTML, API HTTP, et plus tard outils MCP,
     # pour qu'elles évoluent (auth, préfixe, format d'erreur) indépendamment.
@@ -51,6 +55,7 @@ def create_app(settings: Settings, pool: asyncpg.Pool) -> FastAPI:
     app.include_router(secrets_page.router)
     app.include_router(capturers_page.router)
     app.include_router(captures_page.router)
+    app.include_router(generation_page.router)
     app.include_router(providers_page.router)
     app.include_router(health.router)
     app.include_router(capture.router)

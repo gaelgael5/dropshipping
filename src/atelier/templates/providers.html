@@ -50,5 +50,29 @@ Chaque configuration lit sa clef dans le coffre (page <a href="/secrets">Secrets
 <p class="empty">Aucun fournisseur configuré. Utilisez « Ajouter un fournisseur ».</p>
 {% endif %}
 
+{% if providers %}
+<section class="capture" id="image-order">
+  <h2>Génération des photos portées</h2>
+  <p class="muted small">Le principal est essayé d'abord ; le repli prend le relais s'il échoue (refus, quota, panne).
+  Tant que le principal n'est pas choisi, aucune génération ne part.</p>
+  <form class="filters" hx-post="/providers/order/image" hx-target="#order-message">
+    <label>Principal
+      <select name="principal" required>
+        <option value="">— à choisir —</option>
+        {% for p in providers %}<option value="{{ p.name }}"{% if image_order and image_order[0] == p.name %} selected{% endif %}>{{ p.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Repli
+      <select name="fallback">
+        <option value="">— aucun —</option>
+        {% for p in providers %}<option value="{{ p.name }}"{% if image_order|length > 1 and image_order[1] == p.name %} selected{% endif %}>{{ p.label }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit">Enregistrer l'ordre</button>
+  </form>
+  <div id="order-message">{% if not image_order %}<p class="msg msg-error">Fournisseur principal non choisi : la génération de photos est bloquée.</p>{% endif %}</div>
+</section>
+{% endif %}
+
 <dialog id="dialog" class="dialog"><div id="dialog-body"></div></dialog>
 {% endblock %}
