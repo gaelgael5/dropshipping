@@ -71,7 +71,7 @@ async def mcp_endpoint(
         )
     ctx = ToolContext(
         request.app.state.pool, request.app.state.image_store,
-        resolve_public_base(request), request.app.state.generation_wakeup,
+        resolve_public_base(request), request.app.state.generation_wakeup, who.label,
     )  # fmt: skip
     reply = await handle_message(ctx, who, message)
     if reply is None:

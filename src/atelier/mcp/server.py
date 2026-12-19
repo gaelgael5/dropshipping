@@ -27,7 +27,9 @@ INSTRUCTIONS = (
     " ou update_purchase_link_field ; photo portée avec start_photo_generation puis"
     " get_generation_status ; vérifier avec validate_candidate. Aucun outil ne publie ni"
     " ne supprime, et aucun ne transporte d'image. Pages poussées par l'extension :"
-    " list_pushed_pages puis get_pushed_page (par tranches)."
+    " list_pushed_pages puis get_pushed_page (par tranches). Paramétrage de lecture d'un"
+    " site : submit_reading_config, test_reading_config, activate_reading_config,"
+    " list_reading_configs, get_reading_config."
 )
 
 

@@ -57,7 +57,8 @@ async def test_tools_list_has_write_tools_without_publish_or_delete(ctx: ToolCon
     for tool in reply["result"]["tools"]:  # type: ignore[index]
         # Aucun argument ne peut porter un binaire : que des entiers et des chaînes courtes.
         for prop in tool["inputSchema"]["properties"].values():
-            assert prop.get("type") in ("integer", "string")
+            # Le paramétrage de lecture est un objet JSON : jamais une image encodée.
+            assert prop.get("type") in ("integer", "string", "object")
             assert "contentEncoding" not in prop
 
 

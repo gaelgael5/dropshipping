@@ -32,6 +32,7 @@ class ToolContext:
     store: ImageStore
     public_base: str = ""  # adresse publique, pour les URL de dépôt
     wakeup: asyncio.Event | None = None  # réveil du worker de génération
+    caller: str | None = None  # nom de la clef ou du client OAuth, pour la traçabilité
 
 
 Handler = Callable[[ToolContext, dict[str, Any]], Awaitable[Any]]
