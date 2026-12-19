@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Page poussée — Atelier d'annonces{% endblock %}
+{% block content %}
+<div class="page-head"><h1>{{ page.title or page.host }}</h1></div>
+<p class="small muted">{{ page.url }}<br>Poussée le {{ page.pushed_at.strftime("%d/%m/%Y %H:%M") }} par {{ page.capturer_name }}
+  — extension {{ page.extension_version or "?" }} — {{ page.image_count }} image(s).</p>
+{# sandbox vide : aucun script, origine opaque. Les en-têtes du document l'imposent aussi. #}
+<iframe class="pushed-page" src="/pages/{{ page.id }}/document" sandbox title="Page poussée"></iframe>
+{% if images %}
+<h2>Images de la page</h2>
+<ul class="photo-grid">
+  {% for url in images %}<li class="photo-card"><img src="{{ url }}" alt="Image {{ loop.index }}" loading="lazy"></li>{% endfor %}
+</ul>
+{% endif %}
+{% endblock %}

@@ -8,12 +8,8 @@ WORK="$(mktemp -d)"; NET="atelier-e2e-$$"
 cleanup() { docker rm -f "shop-$$" >/dev/null 2>&1 || true; docker network rm "$NET" >/dev/null 2>&1 || true; rm -rf "$WORK"; }
 trap cleanup EXIT
 
-# Copie de l'extension + adaptateur de test : SEULS le fichier de l'adaptateur et le
-# registre sont touchés, ce qui vérifie le critère « ajouter un site ».
+# Copie de l'extension telle que livrée (sans ses tests).
 mkdir "$WORK/ext" && cp -r "$HERE/../." "$WORK/ext/" && rm -rf "$WORK/ext/e2e" "$WORK/ext/tests"
-cp "$HERE/adapter-fictif.js" "$WORK/ext/adapters/fictif.js"
-sed -i 's#^export const ADAPTERS = \[#&\n  { name: "fictif", version: "e2e-1", domains: ["boutique-fictive.test"], file: "adapters/fictif.js" },#' "$WORK/ext/lib/registry.js"
-grep -q boutique-fictive "$WORK/ext/lib/registry.js"
 
 docker network create "$NET" >/dev/null
 docker run -d --rm --name "shop-$$" --network "$NET" \

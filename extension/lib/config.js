@@ -27,9 +27,9 @@ export function validateConfig({ baseUrl, token }) {
 }
 
 // Le seul endroit qui fabrique l'adresse d'envoi : le jeton ne part donc jamais
-// ailleurs qu'à l'atelier configuré (critère du ticket).
-export function captureEndpoint(baseUrl) {
-  return `${normalizeBaseUrl(baseUrl)}/api/capture`;
+// ailleurs qu'à l'atelier configuré.
+export function pushEndpoint(baseUrl) {
+  return `${normalizeBaseUrl(baseUrl)}/api/pages`;
 }
 
 export async function loadConfig(storage) {

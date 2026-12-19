@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ConfigError, captureEndpoint, loadConfig, normalizeBaseUrl, validateConfig } from "../lib/config.js";
+import { ConfigError, pushEndpoint, loadConfig, normalizeBaseUrl, validateConfig } from "../lib/config.js";
 
 test("normalizeBaseUrl keeps origin and path, drops trailing slashes", () => {
   assert.equal(normalizeBaseUrl(" https://atelier.example.fr/ "), "https://atelier.example.fr");
@@ -18,8 +18,8 @@ test("validateConfig requires a token", () => {
   assert.deepEqual(validateConfig({ baseUrl: "https://a.fr/", token: " t " }), { baseUrl: "https://a.fr", token: "t" });
 });
 
-test("captureEndpoint only ever targets the configured atelier", () => {
-  assert.equal(captureEndpoint("https://a.fr/sous"), "https://a.fr/sous/api/capture");
+test("pushEndpoint only ever targets the configured atelier", () => {
+  assert.equal(pushEndpoint("https://a.fr/sous"), "https://a.fr/sous/api/pages");
 });
 
 test("loadConfig returns null when incomplete", async () => {

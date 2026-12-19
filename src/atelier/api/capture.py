@@ -9,21 +9,23 @@ from fastapi.responses import JSONResponse, Response
 from starlette.datastructures import UploadFile
 from starlette.formparsers import MultiPartException
 
+from atelier.api.capturer_upload import (
+    CAPTURE_TOKEN_HEADER,
+    CORS_HEADERS,
+    BodyTooLargeError,
+    limit_label,
+    read_bounded_body,
+    replay,
+    resolve_authenticated_capturer,
+)
 from atelier.candidates.capture import CaptureResult, resolve_capture
 from atelier.candidates.capture_payload import CaptureRequestError, parse_capture_details
 from atelier.candidates.capture_photos import MAX_PHOTOS, IncomingPhoto
 from atelier.candidates.url_normalizer import InvalidUrlError
-from atelier.capturers.service import db_authenticate_capturer
 
 log = structlog.get_logger(__name__)
 
 router = APIRouter(prefix="/api", tags=["api"])
-
-# En-tête dédié plutôt qu'« Authorization: Bearer » : le portail qui relaie
-# l'atelier retire l'en-tête Authorization du visiteur avant de le transmettre,
-# le jeton n'arriverait jamais. Jamais en paramètre d'URL non plus : il finirait
-# dans les journaux du proxy et l'historique du navigateur (interdit du ticket).
-CAPTURE_TOKEN_HEADER = "X-Capture-Token"  # noqa: S105 — nom d'en-tête, pas un secret
 
 # 30 photos de quelques centaines de Ko suffisent largement ; 64 Mo laissent de la
 # marge pour des visuels lourds sans laisser un appel occuper la mémoire du serveur.
@@ -35,58 +37,22 @@ CAPTURE_FIELD = "capture"
 PHOTOS_FIELD = "photos"
 
 
-class _BodyTooLarge(Exception):
-    pass
+_BodyTooLarge = BodyTooLargeError
 
 
 def _limit_label() -> str:
-    mb = MAX_BODY_BYTES // (1024 * 1024)
-    return f"{mb} Mo" if mb else f"{MAX_BODY_BYTES} octets"
-
-
-async def _authenticated_capturer(request: Request, presented: str | None) -> int | None:
-    # Seule la table des capteurs est consultée : un jeton de capteur n'ouvre que
-    # cet appel, jamais l'interface ni la surface MCP (qui ont leurs propres jetons).
-    if not presented:
-        return None
-    async with request.app.state.pool.acquire() as conn:
-        return await db_authenticate_capturer(conn, presented)
+    return limit_label(MAX_BODY_BYTES)
 
 
 async def _read_bounded_body(request: Request) -> bytes:
-    declared = request.headers.get("content-length")
-    if declared and declared.isdigit() and int(declared) > MAX_BODY_BYTES:
-        raise _BodyTooLarge
-    # Compté aussi en lisant : un envoi par morceaux n'a pas de longueur annoncée,
-    # et rien en amont (uvicorn) ne borne la taille d'un corps.
-    chunks, total = [], 0
-    async for chunk in request.stream():
-        total += len(chunk)
-        if total > MAX_BODY_BYTES:
-            raise _BodyTooLarge
-        chunks.append(chunk)
-    return b"".join(chunks)
-
-
-def _replay(request: Request, body: bytes) -> Request:
-    # Le corps déjà lu est rejoué à une requête neuve pour le lecteur de formulaire
-    # de Starlette, plutôt que d'écrire dans ses attributs privés.
-    sent = False
-
-    async def receive() -> dict[str, Any]:
-        nonlocal sent
-        if sent:
-            return {"type": "http.disconnect"}
-        sent = True
-        return {"type": "http.request", "body": body, "more_body": False}
-
-    return Request(request.scope, receive)
+    # MAX_BODY_BYTES lu à l'appel (et non figé à l'import) : les tests le réduisent.
+    return await read_bounded_body(request, MAX_BODY_BYTES)
 
 
 async def _parse_multipart(request: Request, body: bytes) -> tuple[Any, list[IncomingPhoto]]:
     # max_part_size explicite : le défaut de Starlette (1 Mo par champ texte) ferait
     # échouer les captures dont les données brutes de la page sont volumineuses.
-    async with _replay(request, body).form(
+    async with replay(request, body).form(
         max_files=_MAX_FORM_FILES, max_part_size=MAX_BODY_BYTES
     ) as form:
         meta = form.get(CAPTURE_FIELD)
@@ -128,17 +94,7 @@ def _response(result: CaptureResult) -> JSONResponse:
     return JSONResponse(body, status_code=201 if result.created else 200)
 
 
-# CORS ouvert, sur CET appel seulement : l'extension l'appelle depuis sa propre
-# origine (chrome-extension://…) sans aucune permission d'hôte, ce qui lui évite
-# de demander l'accès à des sites. Sans risque ici : l'authentification passe par
-# un en-tête que seul le détenteur du jeton peut poser, jamais par un cookie, donc
-# une page tierce n'obtient rien de plus qu'avec un appel direct.
-_CORS = {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "POST",
-    "Access-Control-Allow-Headers": f"{CAPTURE_TOKEN_HEADER}, Content-Type",
-    "Access-Control-Max-Age": "600",
-}
+_CORS = CORS_HEADERS
 
 
 @router.options("/capture")
@@ -163,7 +119,7 @@ async def _create_capture(request: Request, x_capture_token: str | None) -> JSON
     # la même réponse quelle que soit l'URL, sans rien révéler de ce qui est connu.
     # Absent, inconnu ou désactivé : même réponse, pour ne pas dire à un tiers qu'un
     # jeton volé a existé ni qu'il vient d'être coupé.
-    capturer_id = await _authenticated_capturer(request, x_capture_token)
+    capturer_id = await resolve_authenticated_capturer(request, x_capture_token)
     if capturer_id is None:
         log.info("capture_refusee", raison="jeton absent, inconnu ou désactivé")
         return JSONResponse({"error": "jeton de capture absent ou invalide"}, status_code=401)

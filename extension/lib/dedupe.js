@@ -1,13 +1,12 @@
-// État d'envoi par page, tenu par le service worker dans storage.session.
-// La fenêtre de l'extension se ferme au moindre clic ailleurs (ou au second clic sur
-// l'icône) : l'envoi ne peut donc pas vivre dans la fenêtre. Il vit dans le service
-// worker, et la fenêtre n'affiche que l'état ENREGISTRÉ — jamais un succès supposé.
+// État d'envoi par page, tenu par le service worker dans storage.session : l'envoi
+// vit dans le service worker (rien ne l'interrompt), et la fenêtre de l'icône
+// n'affiche que l'état ENREGISTRÉ — jamais un succès supposé.
 export const DEDUPE_WINDOW_MS = 10_000;
 // Un envoi « en cours » plus vieux que ceci a été interrompu (service worker arrêté) :
 // on le considère comme perdu et un nouveau clic renvoie.
 export const STALE_PENDING_MS = 120_000;
 
-export const stateKey = (pageUrl) => `capture:${pageUrl}`;
+export const stateKey = (pageUrl) => `push:${pageUrl}`;
 
 // Décide si un clic doit envoyer, ou montrer l'état déjà connu pour cette page.
 export function shouldSend(previous, now) {

@@ -146,3 +146,5 @@ details summary { cursor: pointer; list-style: none; }
 .jobs { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: 0.6rem; }
 .job { border: 1px solid #e3e7ee; border-radius: 6px; padding: 0.5rem 0.75rem; }
 .job-result img { max-width: 220px; height: auto; display: block; margin-top: 0.4rem; border-radius: 4px; }
+/* Page poussée : document isolé dans un cadre, à hauteur d'écran. */
+.pushed-page { width: 100%; height: 70vh; border: 1px solid #e3e7ee; border-radius: 6px; background: #fff; }

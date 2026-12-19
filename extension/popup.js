@@ -1,44 +1,44 @@
-// Fenêtre ouverte par le clic : demande l'envoi au service worker, puis affiche
-// l'état enregistré de la page (en cours, résultat réel), jamais un succès supposé.
+// Fenêtre de l'icône : n'envoie rien. Elle affiche l'état ENREGISTRÉ du dernier
+// envoi de l'onglet (en cours, reçu, erreur) et donne accès à la configuration.
 import { loadConfig } from "./lib/config.js";
 import { stateKey } from "./lib/dedupe.js";
 
 const statusEl = document.getElementById("status");
 const detailsEl = document.getElementById("details");
 
-function show(outcome, extra = []) {
-  statusEl.textContent = outcome.text;
-  statusEl.className = outcome.ok ? "ok" : "ko";
-  const lines = [...(outcome.details || []), ...extra];
-  detailsEl.replaceChildren(...lines.map((line) => Object.assign(document.createElement("li"), { textContent: line })));
-}
-
 function render(state) {
-  if (!state || state.state === "pending") {
-    statusEl.textContent = "Capture en cours…";
+  if (!state) {
+    statusEl.textContent = "Aucun envoi pour cette page.";
+    statusEl.className = "";
+    detailsEl.replaceChildren();
+    return;
+  }
+  if (state.state === "pending") {
+    statusEl.textContent = "Envoi en cours…";
     statusEl.className = "pending";
     return;
   }
-  show(state.outcome, state.repeated ? ["(résultat de l'envoi d'il y a quelques secondes)"] : []);
+  const { outcome } = state;
+  statusEl.textContent = outcome.text;
+  statusEl.className = outcome.ok ? "ok" : "ko";
+  detailsEl.replaceChildren(
+    ...(outcome.details || []).map((line) => Object.assign(document.createElement("li"), { textContent: line })),
+  );
 }
 
 async function main() {
   if (!(await loadConfig(chrome.storage.local))) {
-    // Sans configuration, on ouvre l'écran de configuration au lieu d'échouer.
-    await chrome.runtime.openOptionsPage();
-    show({ ok: false, text: "Extension non configurée : renseignez l'adresse et le jeton." });
+    statusEl.textContent = "Extension non configurée : renseignez l'adresse et le jeton.";
+    statusEl.className = "ko";
     return;
   }
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-  if (!tab || !/^https?:/.test(tab.url || "")) {
-    show({ ok: false, text: "Cette page ne peut pas être capturée." });
-    return;
-  }
+  if (!tab || !tab.url) return render(null);
   const key = stateKey(tab.url);
   chrome.storage.session.onChanged.addListener((changes) => {
     if (changes[key]) render(changes[key].newValue);
   });
-  render(await chrome.runtime.sendMessage({ type: "capture", tab: { id: tab.id, url: tab.url } }));
+  render((await chrome.storage.session.get(key))[key]);
 }
 
 document.getElementById("open-options").addEventListener("click", (event) => {
@@ -46,4 +46,7 @@ document.getElementById("open-options").addEventListener("click", (event) => {
   chrome.runtime.openOptionsPage();
 });
 
-main().catch((err) => show({ ok: false, text: `Échec de la capture : ${err.message}` }));
+main().catch((err) => {
+  statusEl.textContent = `Erreur : ${err.message}`;
+  statusEl.className = "ko";
+});

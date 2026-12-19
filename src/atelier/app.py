@@ -7,7 +7,7 @@ import asyncpg
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from atelier.api import capture, health, mcp_route, oauth_routes, photos_api
+from atelier.api import capture, health, mcp_route, oauth_routes, pages_api, photos_api
 from atelier.config import Settings
 from atelier.form_encoding import Utf8FormBodyMiddleware
 from atelier.images.store import ImageStore
@@ -23,6 +23,7 @@ from atelier.web import (
     pages,
     photos,
     providers_page,
+    pushed_pages_page,
     secrets_page,
     validation_page,
 )
@@ -65,4 +66,6 @@ def create_app(settings: Settings, pool: asyncpg.Pool) -> FastAPI:
     app.include_router(oauth_routes.router)
     app.include_router(mcp_route.router)
     app.include_router(photos_api.router)
+    app.include_router(pages_api.router)
+    app.include_router(pushed_pages_page.router)
     return app
