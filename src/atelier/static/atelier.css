@@ -151,3 +151,5 @@ details summary { cursor: pointer; list-style: none; }
 /* Page Extension : procédure lisible pas à pas. */
 .guide { padding-left: 1.3rem; line-height: 1.6; }
 .guide li { margin-bottom: 0.4rem; }
+.guide-shot { margin: 0.5rem 0 0.8rem; }
+.guide-shot img { max-width: 100%; height: auto; border: 1px solid #e3e7ee; border-radius: 6px; }

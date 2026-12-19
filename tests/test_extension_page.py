@@ -68,3 +68,10 @@ def test_command_writes_versioned_package(tmp_path: Path) -> None:
     assert extension_package.main(["prog", str(tmp_path)]) == 0
     assert (tmp_path / f"atelier-extension-{_version()}.zip").is_file()
     assert extension_package.main(["prog"]) == 2
+
+
+async def test_guide_screenshots_are_served(client: httpx.AsyncClient) -> None:
+    page = (await client.get("/extension")).text
+    for name in ("1-extensions.png", "2-configuration.png", "3-resultat.png"):
+        assert f"/static/extension-guide/{name}" in page
+        assert (await client.get(f"/static/extension-guide/{name}")).status_code == 200
