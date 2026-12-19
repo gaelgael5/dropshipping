@@ -55,9 +55,21 @@ const first = await click();
 check("capture créée avec l'adaptateur", first.text === "Capture créée.", JSON.stringify(first));
 check("photos envoyées (doublon de la page retiré)", first.details.some((d) => d.startsWith("2 photo")), JSON.stringify(first.details));
 
-// 4. Second clic immédiat : pas de second envoi.
+// 4. Second clic immédiat : pas de second envoi, le VRAI résultat du premier est montré.
 const second = await click();
-check("second clic : pas de second envoi", second.text.includes("déjà envoyée"), second.text);
+check("second clic : pas de second envoi, vrai résultat affiché",
+  second.text === "Capture créée." && second.details.some((d) => d.includes("il y a quelques secondes")), JSON.stringify(second));
+
+// 4 bis. Fenêtre fermée en plein envoi (second clic sur l'icône dans un vrai Chrome) :
+// l'envoi va au bout quand même, et le clic suivant affiche son résultat réel.
+await page.goto("http://boutique-fictive.test/robe.html?v=ferme");
+await page.bringToFront();
+const closedEarly = await click(false);
+await closedEarly.close();
+await new Promise((r) => setTimeout(r, 4000));
+const afterClose = await click();
+check("fenêtre fermée en plein envoi : l'envoi aboutit et son résultat est affiché",
+  afterClose.text === "Capture créée.", JSON.stringify(afterClose));
 
 // 5. Site sans adaptateur : URL seule, et c'est dit.
 await page.goto("http://autre-site.test/autre.html");

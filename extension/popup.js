@@ -1,36 +1,29 @@
-// Fenêtre ouverte par le clic sur le bouton de l'extension : ce clic est le seul
-// déclencheur d'un envoi (interdit du ticket : aucun envoi sans clic).
+// Fenêtre ouverte par le clic : demande l'envoi au service worker, puis affiche
+// l'état enregistré de la page (en cours, résultat réel), jamais un succès supposé.
 import { loadConfig } from "./lib/config.js";
-import { MAX_PHOTOS, buildCaptureMeta, sendCapture } from "./lib/capture.js";
-import { pickAdapter } from "./lib/registry.js";
-import { claimCapture, releaseCapture } from "./lib/dedupe.js";
+import { stateKey } from "./lib/dedupe.js";
 
 const statusEl = document.getElementById("status");
 const detailsEl = document.getElementById("details");
-const hintEl = document.getElementById("hint");
 
-function show(outcome, hint) {
+function show(outcome, extra = []) {
   statusEl.textContent = outcome.text;
   statusEl.className = outcome.ok ? "ok" : "ko";
-  detailsEl.replaceChildren(
-    ...(outcome.details || []).map((line) => Object.assign(document.createElement("li"), { textContent: line })),
-  );
-  if (hint) Object.assign(hintEl, { textContent: hint, hidden: false });
+  const lines = [...(outcome.details || []), ...extra];
+  detailsEl.replaceChildren(...lines.map((line) => Object.assign(document.createElement("li"), { textContent: line })));
 }
 
-async function extractWith(adapter, tabId) {
-  await chrome.scripting.executeScript({ target: { tabId }, files: ["adapters/runtime.js", adapter.file] });
-  const [injection] = await chrome.scripting.executeScript({
-    target: { tabId },
-    func: (name, max) => globalThis.__atelier.run(name, max),
-    args: [adapter.name, MAX_PHOTOS],
-  });
-  return injection.result;
+function render(state) {
+  if (!state || state.state === "pending") {
+    statusEl.textContent = "Capture en cours…";
+    statusEl.className = "pending";
+    return;
+  }
+  show(state.outcome, state.repeated ? ["(résultat de l'envoi d'il y a quelques secondes)"] : []);
 }
 
-async function capture() {
-  const config = await loadConfig(chrome.storage.local);
-  if (!config) {
+async function main() {
+  if (!(await loadConfig(chrome.storage.local))) {
     // Sans configuration, on ouvre l'écran de configuration au lieu d'échouer.
     await chrome.runtime.openOptionsPage();
     show({ ok: false, text: "Extension non configurée : renseignez l'adresse et le jeton." });
@@ -41,34 +34,11 @@ async function capture() {
     show({ ok: false, text: "Cette page ne peut pas être capturée." });
     return;
   }
-  const claim = await claimCapture(chrome.storage.session, tab.url, Date.now());
-  if (!claim.claimed) {
-    show({ ok: true, text: "Capture déjà envoyée à l'instant pour cette page." });
-    return;
-  }
-  const adapter = pickAdapter(tab.url);
-  let extracted = null;
-  let hint = null;
-  if (adapter) {
-    try {
-      extracted = await extractWith(adapter, tab.id);
-    } catch (err) {
-      // Lecture de la page impossible : on envoie l'URL seule plutôt que rien, et on le dit.
-      hint = `Lecture de la page impossible (${err.message}) : URL seule envoyée.`;
-    }
-  } else {
-    hint = "Site sans adaptateur : seule l'URL est envoyée.";
-  }
-  const meta = buildCaptureMeta({
-    pageUrl: tab.url,
-    extracted,
-    adapter: extracted ? adapter : null,
-    extensionVersion: chrome.runtime.getManifest().version,
+  const key = stateKey(tab.url);
+  chrome.storage.session.onChanged.addListener((changes) => {
+    if (changes[key]) render(changes[key].newValue);
   });
-  const outcome = await sendCapture({ config, meta, photos: extracted ? extracted.photos : [] });
-  // Un échec libère la page : un nouveau clic doit pouvoir réessayer aussitôt.
-  if (!outcome.ok) await releaseCapture(chrome.storage.session, tab.url);
-  show(outcome, outcome.ok ? hint : null);
+  render(await chrome.runtime.sendMessage({ type: "capture", tab: { id: tab.id, url: tab.url } }));
 }
 
 document.getElementById("open-options").addEventListener("click", (event) => {
@@ -76,4 +46,4 @@ document.getElementById("open-options").addEventListener("click", (event) => {
   chrome.runtime.openOptionsPage();
 });
 
-capture().catch((err) => show({ ok: false, text: `Échec de la capture : ${err.message}` }));
+main().catch((err) => show({ ok: false, text: `Échec de la capture : ${err.message}` }));

@@ -1,27 +1,31 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DEDUPE_WINDOW_MS, claimCapture, releaseCapture } from "../lib/dedupe.js";
+import { DEDUPE_WINDOW_MS, STALE_PENDING_MS, shouldSend, stateKey } from "../lib/dedupe.js";
 
-function memoryStorage() {
-  const data = {};
-  return {
-    get: async (key) => (key in data ? { [key]: data[key] } : {}),
-    set: async (values) => Object.assign(data, values),
-    remove: async (key) => { delete data[key]; },
-  };
-}
+const ok = { ok: true, text: "Capture créée." };
+const ko = { ok: false, text: "Atelier injoignable" };
 
-test("second click within the window is not sent", async () => {
-  const s = memoryStorage();
-  assert.equal((await claimCapture(s, "https://a/p", 1000)).claimed, true);
-  assert.equal((await claimCapture(s, "https://a/p", 1500)).claimed, false);
-  assert.equal((await claimCapture(s, "https://a/q", 1500)).claimed, true);
+test("first click sends", () => {
+  assert.equal(shouldSend(undefined, 0), true);
 });
 
-test("after the window or a release, the page can be sent again", async () => {
-  const s = memoryStorage();
-  await claimCapture(s, "https://a/p", 0);
-  assert.equal((await claimCapture(s, "https://a/p", DEDUPE_WINDOW_MS + 1)).claimed, true);
-  await releaseCapture(s, "https://a/p");
-  assert.equal((await claimCapture(s, "https://a/p", DEDUPE_WINDOW_MS + 2)).claimed, true);
+test("a click while a send is pending does not send again", () => {
+  assert.equal(shouldSend({ state: "pending", at: 0 }, 5_000), false);
+});
+
+test("a pending send that never finished is considered lost", () => {
+  assert.equal(shouldSend({ state: "pending", at: 0 }, STALE_PENDING_MS + 1), true);
+});
+
+test("a recent success is shown, not resent", () => {
+  assert.equal(shouldSend({ state: "done", at: 0, outcome: ok }, 1_000), false);
+  assert.equal(shouldSend({ state: "done", at: 0, outcome: ok }, DEDUPE_WINDOW_MS + 1), true);
+});
+
+test("a failure never blocks a retry", () => {
+  assert.equal(shouldSend({ state: "done", at: 0, outcome: ko }, 1), true);
+});
+
+test("state key is per page", () => {
+  assert.notEqual(stateKey("https://a/p"), stateKey("https://a/q"));
 });
