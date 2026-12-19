@@ -7,6 +7,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Form, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse
 
+from atelier.capturers.tracking import PERIOD_TZ
 from atelier.generation import repository as repo
 from atelier.generation.service import (
     GenerationRequestError,
@@ -42,7 +43,7 @@ async def generation_context(
     return {
         "candidate_id": candidate_id, "gen_form": form, "jobs": jobs, "gen_error": error,
         "gen_values": values or {}, "labels": STATUS_LABELS, "url_for_media": ImageStore.url_for,
-        "replaying": from_photo_id is not None,
+        "replaying": from_photo_id is not None, "tz": PERIOD_TZ,
     }  # fmt: skip
 
 
@@ -94,7 +95,9 @@ async def _job_or_404(request: Request, job_id: int) -> repo.Job:
 
 
 def _job_fragment(request: Request, job: repo.Job) -> HTMLResponse:
-    context = {"job": job, "labels": STATUS_LABELS, "url_for_media": ImageStore.url_for}
+    context = {
+        "job": job, "labels": STATUS_LABELS, "url_for_media": ImageStore.url_for, "tz": PERIOD_TZ,
+    }  # fmt: skip
     return templates.TemplateResponse(request, "_generation_job.html", context)
 
 
