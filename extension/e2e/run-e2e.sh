@@ -10,7 +10,7 @@ trap cleanup EXIT
 
 # Copie de l'extension + adaptateur de test : SEULS le fichier de l'adaptateur et le
 # registre sont touchés, ce qui vérifie le critère « ajouter un site ».
-cp -r "$HERE/.." "$WORK/ext" && rm -rf "$WORK/ext/e2e" "$WORK/ext/tests"
+mkdir "$WORK/ext" && cp -r "$HERE/../." "$WORK/ext/" && rm -rf "$WORK/ext/e2e" "$WORK/ext/tests"
 cp "$HERE/adapter-fictif.js" "$WORK/ext/adapters/fictif.js"
 sed -i 's#^export const ADAPTERS = \[#&\n  { name: "fictif", version: "e2e-1", domains: ["boutique-fictive.test"], file: "adapters/fictif.js" },#' "$WORK/ext/lib/registry.js"
 grep -q boutique-fictive "$WORK/ext/lib/registry.js"
