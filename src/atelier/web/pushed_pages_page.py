@@ -9,6 +9,7 @@ import html as html_lib
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 
+from atelier.capturers.tracking import PERIOD_TZ
 from atelier.images.store import ImageStore
 from atelier.pages.analysis import db_requeue_page
 from atelier.pages.service import db_get_page, db_list_pages, db_page_images
@@ -56,7 +57,7 @@ STATUS_LABELS = {
 async def list_pages(request: Request) -> HTMLResponse:
     async with request.app.state.pool.acquire() as conn:
         pages = await db_list_pages(conn)
-    context = {"pages": pages, "labels": STATUS_LABELS}
+    context = {"pages": pages, "labels": STATUS_LABELS, "tz": PERIOD_TZ}
     return templates.TemplateResponse(request, "pushed_pages.html", context)
 
 
@@ -79,7 +80,9 @@ async def show_page(request: Request, page_id: int) -> HTMLResponse:
         images = await db_page_images(conn, page_id) if page else []
     if page is None:
         raise HTTPException(status_code=404)
-    context = {"page": page, "images": [ImageStore.url_for(p) for _, p in images]}
+    context = {
+        "page": page, "images": [ImageStore.url_for(p) for _, p in images], "tz": PERIOD_TZ,
+    }  # fmt: skip
     return templates.TemplateResponse(request, "pushed_page.html", context)
 
 

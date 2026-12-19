@@ -10,7 +10,7 @@ Un site non paramétré attend qu'un agent écrive son paramétrage de lecture ;
     <thead><tr><th>Reçue le</th><th>Site</th><th>Page</th><th>Capteur</th><th class="num">Images</th><th>Analyse</th><th></th></tr></thead>
     <tbody>
     {% for p in pages %}
-      <tr><td class="small">{{ p.pushed_at.strftime("%d/%m/%Y %H:%M") }}</td><td>{{ p.host }}</td>
+      <tr><td class="small">{{ p.pushed_at.astimezone(tz).strftime("%d/%m/%Y %H:%M") }}</td><td>{{ p.host }}</td>
           <td><a href="/pages/{{ p.id }}">{{ p.title or p.url }}</a></td><td>{{ p.capturer_name }}</td>
           <td class="num">{{ p.image_count }}</td>
           <td><span class="badge {{ 'badge-ok' if p.analysis_status == 'annonce_creee' else ('badge-err' if p.analysis_status in ('site_non_parametre', 'page_modifiee', 'erreur') else '') }}">{{ labels[p.analysis_status] }}</span>
