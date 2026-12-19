@@ -131,6 +131,7 @@ async def test_full_oauth_flow_then_mcp_call_then_refresh(client: httpx.AsyncCli
         "activate_reading_config",
         "list_reading_configs",
         "get_reading_config",
+        "relaunch_page_analysis",
     }
     refresh = {"grant_type": "refresh_token", "refresh_token": tokens["refresh_token"]}
     refresh["client_id"] = client_id

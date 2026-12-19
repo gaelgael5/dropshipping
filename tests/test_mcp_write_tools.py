@@ -58,7 +58,7 @@ async def test_tools_list_has_write_tools_without_publish_or_delete(ctx: ToolCon
         # Aucun argument ne peut porter un binaire : que des entiers et des chaînes courtes.
         for prop in tool["inputSchema"]["properties"].values():
             # Le paramétrage de lecture est un objet JSON : jamais une image encodée.
-            assert prop.get("type") in ("integer", "string", "object")
+            assert prop.get("type") in ("integer", "string", "object", "array")
             assert "contentEncoding" not in prop
 
 

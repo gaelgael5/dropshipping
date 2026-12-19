@@ -16,6 +16,7 @@ from atelier.db import db_open_pool
 from atelier.errors import StartupError
 from atelier.generation.worker import GenerationWorker
 from atelier.migrations_runner import MIGRATIONS_DIR, resolve_apply_migrations
+from atelier.pages.analysis import AnalysisWorker
 from atelier.providers.base import ProviderClient
 from atelier.providers.registry import ProviderSettings, resolve_client
 from atelier.storage import file_check_images_root_writable
@@ -54,12 +55,18 @@ async def _serve(settings: Settings) -> None:
         # Reprise des traitements interrompus AVANT d'ouvrir le serveur : un seul
         # processus sert l'atelier, rien d'autre ne peut les mener à cet instant.
         await worker.recover()
-        task = asyncio.create_task(worker.run_loops(), name="generation-worker")
+        analysis = AnalysisWorker(pool, app.state.image_store, app.state.analysis_wakeup)
+        await analysis.recover()
+        tasks = [
+            asyncio.create_task(worker.run_loops(), name="generation-worker"),
+            asyncio.create_task(analysis.run_loops(), name="analysis-worker"),
+        ]
         try:
             config = uvicorn.Config(app, host=settings.http_host, port=settings.http_port)
             await uvicorn.Server(config).serve()
         finally:
-            task.cancel()
+            for task in tasks:
+                task.cancel()
     finally:
         await pool.close()
 

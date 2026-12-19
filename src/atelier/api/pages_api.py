@@ -121,6 +121,8 @@ async def push_page(
     except PushRefusedError as exc:
         status = 413 if len(html) > MAX_PAGE_BYTES else 422
         return _json({"error": str(exc)}, status)
+    if result.created:
+        request.app.state.analysis_wakeup.set()
     message = (
         f"Page reçue, {len(result.accepted)} image(s)"
         if result.created

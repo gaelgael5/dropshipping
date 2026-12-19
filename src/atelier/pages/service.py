@@ -65,6 +65,8 @@ class PushedPage:
     pushed_at: datetime
     image_count: int
     analysis_status: str = "en_attente"
+    analysis_detail: str | None = None
+    candidate_id: int | None = None
 
 
 def page_dir(page_id_hint: str) -> str:
@@ -197,7 +199,7 @@ _SELECT = """
 SELECT p.id, k.name AS capturer_name, p.url, p.host, p.title, p.extension_version,
        p.html_path, p.html_bytes, p.pushed_at,
        (SELECT count(*) FROM pushed_page_images i WHERE i.page_id = p.id) AS image_count,
-       p.analysis_status
+       p.analysis_status, p.analysis_detail, p.candidate_id
   FROM pushed_pages p JOIN capturers k ON k.id = p.capturer_id
 """
 

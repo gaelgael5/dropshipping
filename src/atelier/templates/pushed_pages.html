@@ -1,17 +1,23 @@
 {% extends "base.html" %}
-{% block title %}Pages poussées — Atelier d'annonces{% endblock %}
+{% block title %}Travaux — Atelier d'annonces{% endblock %}
 {% block content %}
-<div class="page-head"><h1>Pages poussées</h1></div>
-<p class="muted small">Pages envoyées par l'extension (clic droit → « Pousser sur le site »), stockées telles quelles.</p>
+<div class="page-head"><h1>Travaux</h1></div>
+<p class="muted small">Pages poussées par l'extension (clic droit → « Pousser sur le site ») et état de leur analyse.
+Un site non paramétré attend qu'un agent écrive son paramétrage de lecture ; une page modifiée signale qu'il faut le revoir.</p>
 {% if pages %}
 <div class="table-wrap">
   <table class="queue-table">
-    <thead><tr><th>Reçue le</th><th>Site</th><th>Page</th><th>Capteur</th><th class="num">Images</th></tr></thead>
+    <thead><tr><th>Reçue le</th><th>Site</th><th>Page</th><th>Capteur</th><th class="num">Images</th><th>Analyse</th><th></th></tr></thead>
     <tbody>
     {% for p in pages %}
       <tr><td class="small">{{ p.pushed_at.strftime("%d/%m/%Y %H:%M") }}</td><td>{{ p.host }}</td>
           <td><a href="/pages/{{ p.id }}">{{ p.title or p.url }}</a></td><td>{{ p.capturer_name }}</td>
-          <td class="num">{{ p.image_count }}</td></tr>
+          <td class="num">{{ p.image_count }}</td>
+          <td><span class="badge {{ 'badge-ok' if p.analysis_status == 'annonce_creee' else ('badge-err' if p.analysis_status in ('site_non_parametre', 'page_modifiee', 'erreur') else '') }}">{{ labels[p.analysis_status] }}</span>
+            {% if p.candidate_id %}<a class="small" href="/candidates/{{ p.candidate_id }}">voir l'annonce</a>{% endif %}
+            {% if p.analysis_detail %}<br><span class="small muted">{{ p.analysis_detail }}</span>{% endif %}</td>
+          <td class="row-actions">{% if p.analysis_status != 'en_cours' %}
+            <form method="post" action="/pages/{{ p.id }}/analyse"><button type="submit" class="link">Relancer</button></form>{% endif %}</td></tr>
     {% endfor %}
     </tbody>
   </table>

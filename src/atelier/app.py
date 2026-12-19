@@ -47,6 +47,8 @@ def create_app(settings: Settings, pool: asyncpg.Pool) -> FastAPI:
     app.state.secret_cipher = SecretCipher(settings.secrets_key_bytes())
     # Réveille le worker de génération dès qu'un traitement est mis en file.
     app.state.generation_wakeup = asyncio.Event()
+    # Réveille le service d'analyse dès qu'une page poussée arrive.
+    app.state.analysis_wakeup = asyncio.Event()
     app.mount("/static", StaticFiles(directory=_PACKAGE_DIR / "static"), name="static")
     # Une surface = un routeur : pages HTML, API HTTP, et plus tard outils MCP,
     # pour qu'elles évoluent (auth, préfixe, format d'erreur) indépendamment.

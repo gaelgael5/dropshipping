@@ -33,6 +33,7 @@ class ToolContext:
     public_base: str = ""  # adresse publique, pour les URL de dépôt
     wakeup: asyncio.Event | None = None  # réveil du worker de génération
     caller: str | None = None  # nom de la clef ou du client OAuth, pour la traçabilité
+    analysis_wakeup: asyncio.Event | None = None  # réveil du service d'analyse des pages
 
 
 Handler = Callable[[ToolContext, dict[str, Any]], Awaitable[Any]]

@@ -9,6 +9,8 @@ from __future__ import annotations
 from typing import Any
 
 from atelier.mcp.tools import Tool, ToolContext, ToolInputError, _int, _schema
+from atelier.pages.analysis import RELAUNCHABLE, db_requeue_host
+from atelier.pages.reading import ANALYSIS_STATUSES
 from atelier.reading.schema import ReadingConfig
 from atelier.reading.service import (
     ReadingConfigError,
@@ -179,4 +181,48 @@ READING_TOOLS = (
         _schema({"host": _HOST, "version": {"type": "integer", "minimum": 1}}, ["host"]),
         _get,
     ),
+)
+
+
+async def _relaunch(ctx: ToolContext, args: dict[str, Any]) -> Any:
+    statuses = args.get("statuses", list(RELAUNCHABLE))
+    if (
+        not isinstance(statuses, list)
+        or not set(statuses) <= set(ANALYSIS_STATUSES)
+        or "en_cours" in statuses
+    ):
+        raise ToolInputError(
+            "« statuses » : liste d'états parmi "
+            + ", ".join(s for s in ANALYSIS_STATUSES if s != "en_cours")
+        )
+    try:
+        host = clean_host(args.get("host"))
+    except ReadingConfigError as exc:
+        raise _guard(exc) from None
+    async with ctx.pool.acquire() as conn:
+        page_ids = await db_requeue_host(conn, host, tuple(statuses))
+    if page_ids and ctx.analysis_wakeup is not None:
+        ctx.analysis_wakeup.set()
+    return {"host": host, "requeued": page_ids, "count": len(page_ids)}
+
+
+RELAUNCH_TOOL = Tool(
+    "relaunch_page_analysis",
+    "Relance l'analyse des pages poussées d'un site, par exemple après l'activation d'un"
+    " paramétrage de lecture. Par défaut, reprend les pages « site_non_parametre »,"
+    " « page_modifiee » et « erreur » ; une page dont l'annonce existe déjà n'est pas"
+    " recréée (l'URL connue ne crée rien). Rend les pages remises en attente.",
+    _schema(
+        {
+            "host": _HOST,
+            "statuses": {
+                "type": "array",
+                "items": {"type": "string"},
+                "description": "États à relancer (défaut : " + ", ".join(RELAUNCHABLE) + ").",
+            },
+        },
+        ["host"],
+    ),
+    _relaunch,
+    _WRITE,
 )

@@ -26,7 +26,7 @@ from atelier.generation.service import (
     resolve_request_generation_once,
 )
 from atelier.mcp.page_tools import PAGE_TOOLS
-from atelier.mcp.reading_tools import READING_TOOLS
+from atelier.mcp.reading_tools import READING_TOOLS, RELAUNCH_TOOL
 from atelier.mcp.tools import _ID, TOOLS, Tool, ToolContext, ToolInputError, _int, _schema
 
 _CANDIDATE_EDITABLE = {**CANDIDATE_FIELDS, **CANDIDATE_PREP_FIELDS}
@@ -223,4 +223,5 @@ ALL_TOOLS: dict[str, Tool] = {
     **{t.name: t for t in WRITE_TOOLS},
     **{t.name: t for t in PAGE_TOOLS},
     **{t.name: t for t in READING_TOOLS},
+    RELAUNCH_TOOL.name: RELAUNCH_TOOL,
 }
