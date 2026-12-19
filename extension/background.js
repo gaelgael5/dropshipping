@@ -13,10 +13,12 @@ async function startCapture(tab) {
   const previous = (await chrome.storage.session.get(key))[key];
   const now = Date.now();
   if (!shouldSend(previous, now)) return { ...previous, repeated: true };
-  const pending = await save(tab.url, { state: "pending", at: now });
+  const pending = await save(tab.url, { state: "pending", at: now, startedAt: now });
   runCapture(tab)
     .catch((err) => ({ ok: false, kind: "error", text: `Échec de la capture : ${err.message}` }))
-    .then((outcome) => save(tab.url, { state: "done", at: Date.now(), outcome }));
+    // startedAt conservé : il identifie CET envoi (et permet de vérifier qu'un clic
+    // ultérieur montre bien son résultat, pas celui d'un renvoi).
+    .then((outcome) => save(tab.url, { state: "done", at: Date.now(), startedAt: now, outcome }));
   return pending;
 }
 

@@ -16,6 +16,13 @@ const browser = await puppeteer.launch({
 const [extension] = [...(await browser.extensions()).values()];
 const page = await browser.newPage();
 
+// Heure de départ de l'envoi enregistré pour une page (null si aucun) : identifie l'envoi.
+const storedStart = async (url) => {
+  const key = `capture:${url}`;
+  const state = (await chrome.storage.session.get(key))[key];
+  return state ? state.startedAt : null;
+};
+
 async function click(expectStatus = true) {
   await page.triggerExtensionAction(extension);
   const target = await browser.waitForTarget((t) => t.url().startsWith(`chrome-extension://${extension.id}/popup.html`), { timeout: 10000 });
@@ -24,8 +31,9 @@ async function click(expectStatus = true) {
   await popup.waitForFunction(() => !document.getElementById("status").classList.contains("pending") && document.getElementById("status").className !== "pending", { timeout: 20000 });
   const text = await popup.$eval("#status", (e) => e.textContent);
   const details = await popup.$$eval("#details li, #hint:not([hidden])", (els) => els.map((e) => e.textContent));
+  const startedAt = await popup.evaluate(storedStart, page.url());
   await popup.close();
-  return { text, details };
+  return { text, details, startedAt };
 }
 
 async function configure(baseUrl, token) {
@@ -66,11 +74,16 @@ check("second clic : pas de second envoi, vrai résultat affiché",
 await page.goto(`http://boutique-fictive.test/robe.html?v=ferme&run=${RUN}`);
 await page.bringToFront();
 const closedEarly = await click(false);
+// On ne ferme qu'une fois l'envoi PRIS EN CHARGE par le service worker (état enregistré) :
+// c'est exactement le cas du second clic sur l'icône dans un vrai Chrome.
+const started = await (await closedEarly.waitForFunction(storedStart, { timeout: 10000 }, page.url())).jsonValue();
 await closedEarly.close();
 await new Promise((r) => setTimeout(r, 4000));
 const afterClose = await click();
-check("fenêtre fermée en plein envoi : l'envoi aboutit et son résultat est affiché",
-  afterClose.text === "Capture créée.", JSON.stringify(afterClose));
+// Même startedAt = c'est le résultat du PREMIER envoi, mené à bout sans fenêtre ; un
+// renvoi aurait un autre startedAt (et l'atelier aurait répondu « déjà connu »).
+check("fenêtre fermée en plein envoi : l'envoi va au bout et son vrai résultat est affiché",
+  afterClose.text === "Capture créée." && afterClose.startedAt === started, JSON.stringify({ started, afterClose }));
 
 // 5. Site sans adaptateur : URL seule, et c'est dit.
 await page.goto(`http://autre-site.test/autre.html?run=${RUN}`);
