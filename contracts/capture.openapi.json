@@ -1,9 +1,9 @@
 {
   "openapi": "3.1.0",
   "info": {
-    "title": "Atelier d'annonces — appel de capture",
-    "version": "2.1.0",
-    "description": "Contrat de POST /api/capture, utilisé par le raccourci du téléphone (JSON, URL seule) et par l'extension navigateur (multipart, avec photos). Version 2.0.0 : capture enrichie. Compatible avec la 1.x : un envoi {\"url\"} et les clés candidate_id, title, created, message ne changent pas. Version 2.1.0 : appel ouvert au CORS (préflight OPTIONS, Access-Control-Allow-Origin: * sur toutes les réponses), pour l'extension navigateur sans permission d'hôte."
+    "title": "Atelier d'annonces — appels de l'extension (capture et page poussée)",
+    "version": "2.2.0",
+    "description": "Contrat de POST /api/capture, utilisé par le raccourci du téléphone (JSON, URL seule) et par l'extension navigateur (multipart, avec photos). Version 2.0.0 : capture enrichie. Compatible avec la 1.x : un envoi {\"url\"} et les clés candidate_id, title, created, message ne changent pas. Version 2.1.0 : appel ouvert au CORS (préflight OPTIONS, Access-Control-Allow-Origin: * sur toutes les réponses), pour l'extension navigateur sans permission d'hôte. Version 2.2.0 : POST /api/pages, page poussée par le menu « Pousser sur le site » de l'extension (0.3.0)."
   },
   "paths": {
     "/api/capture": {
@@ -138,6 +138,148 @@
                   "type": "string"
                 },
                 "description": "Contient X-Capture-Token et Content-Type."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/pages": {
+      "options": {
+        "summary": "Préflight CORS",
+        "responses": {
+          "204": {
+            "description": "Préflight accepté (mêmes en-têtes que /api/capture)."
+          }
+        }
+      },
+      "post": {
+        "summary": "Pousser une page complète et ses images",
+        "description": "Stocke la page telle qu'affichée (scripts compris, jamais exécutés) et toutes ses images, attribuées au capteur du jeton. Ne crée AUCUNE candidate : l'analyse est faite plus tard par l'atelier. Le même document renvoyé par le même capteur n'est stocké qu'une fois (réponse 200, created=false). Corps limité à 100 Mo, page à 10 Mo.",
+        "parameters": [
+          {
+            "name": "X-Capture-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "description": "Jeton personnel du capteur."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "page",
+                  "html"
+                ],
+                "properties": {
+                  "page": {
+                    "type": "string",
+                    "contentMediaType": "application/json",
+                    "contentSchema": {
+                      "type": "object",
+                      "required": [
+                        "url",
+                        "images"
+                      ],
+                      "properties": {
+                        "url": {
+                          "type": "string",
+                          "description": "Adresse de la page (http ou https)."
+                        },
+                        "title": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "extension_version": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "images": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Adresse d'origine de chaque image, dans l'ordre des fichiers « images »."
+                        }
+                      }
+                    }
+                  },
+                  "html": {
+                    "type": "string",
+                    "contentMediaType": "text/html",
+                    "description": "Le document après rendu."
+                  },
+                  "images": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "contentMediaType": "application/octet-stream"
+                    },
+                    "description": "Les images, dans l'ordre d'apparition. Une image illisible ou trop lourde (20 Mo) est refusée seule ; des octets identiques ne sont gardés qu'une fois."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Page stockée.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushOutcome"
+                }
+              }
+            }
+          },
+          "200": {
+            "description": "Même envoi déjà reçu : rien de stocké une seconde fois.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushOutcome"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Jeton absent, inconnu ou désactivé.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Envoi ou page trop lourds ; le message donne la limite.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Envoi illisible ou incomplet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
               }
             }
           }
@@ -438,6 +580,68 @@
         "properties": {
           "error": {
             "type": "string"
+          }
+        }
+      },
+      "PushOutcome": {
+        "type": "object",
+        "required": [
+          "page_id",
+          "created",
+          "message",
+          "images"
+        ],
+        "properties": {
+          "page_id": {
+            "type": "integer"
+          },
+          "created": {
+            "type": "boolean"
+          },
+          "message": {
+            "type": "string",
+            "description": "Phrase à afficher telle quelle."
+          },
+          "images": {
+            "type": "object",
+            "required": [
+              "accepted",
+              "rejected",
+              "duplicates"
+            ],
+            "properties": {
+              "accepted": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                },
+                "description": "Positions des images stockées."
+              },
+              "rejected": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": [
+                    "index",
+                    "reason"
+                  ],
+                  "properties": {
+                    "index": {
+                      "type": "integer"
+                    },
+                    "reason": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "duplicates": {
+                "type": "array",
+                "items": {
+                  "type": "integer"
+                }
+              }
+            }
           }
         }
       }

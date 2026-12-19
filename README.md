@@ -38,7 +38,7 @@ multipart avec une partie `capture` (le même JSON, enrichi des champs lus sur l
 et des fichiers `photos` (extension navigateur). Le contrat fait foi :
 [`contracts/capture.openapi.json`](contracts/capture.openapi.json).
 
-L'extension navigateur est dans [`extension/`](extension/README.md).
+L’extension navigateur (clic droit → « Pousser sur le site ») est dans [`extension/`](extension/README.md) ; les pages poussées sont dans le menu Pages.
 
 ## Développement
 
