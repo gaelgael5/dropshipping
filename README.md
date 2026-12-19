@@ -30,6 +30,14 @@ Au démarrage, l'atelier vérifie le volume, se connecte à la base, puis appliq
 migrations manquantes (`src/atelier/migrations/NNNN_nom.sql`, jamais modifiées une fois
 appliquées). Tout échec s'affiche en une ligne explicite et le processus sort en code 1.
 
+## Appel de capture
+
+`POST /api/capture`, authentifié par l'en-tête `X-Capture-Token` (jeton personnel
+d'un capteur). Deux formes : JSON `{"url": …}` (raccourci du téléphone), ou envoi
+multipart avec une partie `capture` (le même JSON, enrichi des champs lus sur la page)
+et des fichiers `photos` (extension navigateur). Le contrat fait foi :
+[`contracts/capture.openapi.json`](contracts/capture.openapi.json).
+
 ## Développement
 
 ```bash

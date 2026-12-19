@@ -14,6 +14,7 @@ class CandidateRef:
     id: int
     title: str | None
     status: str = "brouillon"
+    captured_by_name: str | None = None
 
 
 @dataclass(frozen=True)
@@ -80,11 +81,15 @@ async def db_insert_captured_link_if_new(
 
 async def db_find_candidate_by_link(conn: _Conn, normalized_url: str) -> CandidateRef | None:
     row = await conn.fetchrow(
-        "SELECT c.id, c.title FROM purchase_links l JOIN candidates c ON c.id = l.candidate_id"
+        "SELECT c.id, c.title, c.status, k.name AS captured_by_name"
+        " FROM purchase_links l JOIN candidates c ON c.id = l.candidate_id"
+        " LEFT JOIN capturers k ON k.id = c.captured_by"
         " WHERE l.normalized_url = $1",
         normalized_url,
     )
-    return CandidateRef(row["id"], row["title"]) if row else None
+    if row is None:
+        return None
+    return CandidateRef(row["id"], row["title"], row["status"], row["captured_by_name"])
 
 
 async def db_list_candidates(conn: _Conn, before_id: int | None, limit: int) -> list[CandidateRow]:
