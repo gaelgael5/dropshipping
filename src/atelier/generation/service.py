@@ -62,11 +62,31 @@ async def db_generation_form(
     return GenerationForm(visuals, references, source, default_ref, prompt or "")
 
 
+@dataclass(frozen=True)
+class GenerationRequest:
+    job_id: int
+    reused: bool  # True : un traitement identique existait déjà, aucun nouveau créé
+
+
 async def resolve_request_generation(
     pool: asyncpg.Pool, candidate_id: int, source_photo_id: int | None,
     reference_id: int | None, prompt: str,
 ) -> int:  # fmt: skip
     """Vérifie tout ce qui manquerait, puis met le traitement en file ; rend son id."""
+    request = await resolve_request_generation_once(
+        pool, candidate_id, source_photo_id, reference_id, prompt, reuse_identical=False
+    )
+    return request.job_id
+
+
+async def resolve_request_generation_once(
+    pool: asyncpg.Pool, candidate_id: int, source_photo_id: int | None,
+    reference_id: int | None, prompt: str, reuse_identical: bool = True,
+) -> GenerationRequest:  # fmt: skip
+    """Avec reuse_identical, un appel répété aux mêmes entrées rend le traitement
+    existant (en file, en cours ou réussi) au lieu d'en créer un second. L'écran
+    passe False : on peut y vouloir une nouvelle image aux mêmes entrées. Un
+    traitement en erreur ou expiré n'est pas repris ici : c'est le rôle de la relance."""
     clean_prompt = prompt.strip()
     async with pool.acquire() as conn:
         if not await conn.fetchval(
@@ -97,8 +117,22 @@ async def resolve_request_generation(
             raise GenerationRequestError(
                 "fournisseur principal non choisi : réglez l'ordre sur la page Fournisseurs"
             )
-        job_id = await repo.db_enqueue(
-            conn, candidate_id, reference_id, source_photo_id, clean_prompt
-        )
+        # Verrou par candidate le temps de la transaction : deux appels identiques
+        # simultanés ne passent pas tous deux le contrôle « existe déjà ».
+        async with conn.transaction():
+            await conn.execute("SELECT pg_advisory_xact_lock($1)", candidate_id)
+            if reuse_identical:
+                existing = await conn.fetchval(
+                    "SELECT id FROM generation_jobs WHERE candidate_id = $1"
+                    " AND source_photo_id = $2 AND reference_id = $3 AND prompt = $4"
+                    " AND status IN ('en_attente', 'en_cours', 'reussi')"
+                    " ORDER BY id DESC LIMIT 1",
+                    candidate_id, source_photo_id, reference_id, clean_prompt,
+                )  # fmt: skip
+                if existing is not None:
+                    return GenerationRequest(existing, reused=True)
+            job_id = await repo.db_enqueue(
+                conn, candidate_id, reference_id, source_photo_id, clean_prompt
+            )
     log.info("generation_demandee", job_id=job_id, candidate_id=candidate_id)
-    return job_id
+    return GenerationRequest(job_id, reused=False)

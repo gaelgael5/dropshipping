@@ -13,7 +13,8 @@ from typing import Any
 import structlog
 
 from atelier.connectors.auth import Principal
-from atelier.mcp.tools import TOOLS, ToolContext, ToolInputError, check_known_args
+from atelier.mcp.tools import ToolContext, ToolInputError, check_known_args
+from atelier.mcp.write_tools import ALL_TOOLS as TOOLS
 
 log = structlog.get_logger(__name__)
 
@@ -21,8 +22,11 @@ SUPPORTED_VERSIONS = ("2025-06-18", "2025-03-26", "2024-11-05")
 SERVER_INFO = {"name": "atelier-annonces", "version": "0.1.0"}
 INSTRUCTIONS = (
     "Atelier d'annonces candidates : articles repérés chez des fournisseurs, à préparer"
-    " en annonces. Lire avec list_candidates / get_candidate, vérifier avec"
-    " validate_candidate. Aucun outil ne publie ni ne supprime."
+    " en annonces. Lire avec list_candidates / get_candidate ; créer avec"
+    " create_candidate_from_url ; compléter un champ à la fois avec update_candidate_field"
+    " ou update_purchase_link_field ; photo portée avec start_photo_generation puis"
+    " get_generation_status ; vérifier avec validate_candidate. Aucun outil ne publie ni"
+    " ne supprime, et aucun ne transporte d'image."
 )
 
 

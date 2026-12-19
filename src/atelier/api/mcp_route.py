@@ -69,7 +69,10 @@ async def mcp_endpoint(
             {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "lots refusés"}},
             status_code=400,
         )
-    ctx = ToolContext(request.app.state.pool, request.app.state.image_store)
+    ctx = ToolContext(
+        request.app.state.pool, request.app.state.image_store,
+        resolve_public_base(request), request.app.state.generation_wakeup,
+    )  # fmt: skip
     reply = await handle_message(ctx, who, message)
     if reply is None:
         return Response(status_code=202)

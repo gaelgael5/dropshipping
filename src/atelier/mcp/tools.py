@@ -1,4 +1,4 @@
-"""Outils MCP de l'atelier — lecture seule à ce stade.
+"""Outils MCP de lecture de l'atelier (les écritures sont dans write_tools).
 
 Découpés par décision (lister, lire, valider), jamais un outil fourre-tout. Aucun ne
 transporte de binaire : une photo est rendue par son URL.
@@ -6,6 +6,7 @@ transporte de binaire : une photo est rendue par son URL.
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import date, datetime
@@ -29,6 +30,8 @@ class ToolInputError(ValueError):
 class ToolContext:
     pool: asyncpg.Pool
     store: ImageStore
+    public_base: str = ""  # adresse publique, pour les URL de dépôt
+    wakeup: asyncio.Event | None = None  # réveil du worker de génération
 
 
 Handler = Callable[[ToolContext, dict[str, Any]], Awaitable[Any]]
@@ -120,10 +123,12 @@ class Tool:
     schema: dict[str, Any]
     handler: Handler
 
+    annotations: dict[str, bool] | None = None
+
     def definition(self) -> dict[str, Any]:
         return {
             "name": self.name, "description": self.description, "inputSchema": self.schema,
-            "annotations": {"readOnlyHint": True},
+            "annotations": self.annotations or {"readOnlyHint": True},
         }  # fmt: skip
 
 

@@ -113,10 +113,17 @@ async def test_full_oauth_flow_then_mcp_call_then_refresh(client: httpx.AsyncCli
     listed = (
         await _mcp(client, bearer, {"jsonrpc": "2.0", "id": 2, "method": "tools/list"})
     ).json()
+    # Lecture (ticket Connecteurs) + écritures découpées par décision (ticket Surface MCP).
     assert {t["name"] for t in listed["result"]["tools"]} == {
         "list_candidates",
         "get_candidate",
         "validate_candidate",
+        "create_candidate_from_url",
+        "update_candidate_field",
+        "update_purchase_link_field",
+        "start_photo_generation",
+        "get_generation_status",
+        "get_photo_upload_url",
     }
     refresh = {"grant_type": "refresh_token", "refresh_token": tokens["refresh_token"]}
     refresh["client_id"] = client_id
