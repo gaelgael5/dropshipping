@@ -26,7 +26,8 @@ INSTRUCTIONS = (
     " create_candidate_from_url ; compléter un champ à la fois avec update_candidate_field"
     " ou update_purchase_link_field ; photo portée avec start_photo_generation puis"
     " get_generation_status ; vérifier avec validate_candidate. Aucun outil ne publie ni"
-    " ne supprime, et aucun ne transporte d'image."
+    " ne supprime, et aucun ne transporte d'image. Pages poussées par l'extension :"
+    " list_pushed_pages puis get_pushed_page (par tranches)."
 )
 
 

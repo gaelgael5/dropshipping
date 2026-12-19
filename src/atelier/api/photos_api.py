@@ -1,4 +1,7 @@
-"""Dépôt d'un visuel par l'API, pour un agent connecté à la surface MCP.
+"""Routes HTTP d'un agent connecté à la surface MCP : dépôt d'un visuel, images des
+pages poussées. Même accréditation que /mcp.
+
+Dépôt d'un visuel par l'API, pour un agent connecté à la surface MCP.
 
 Les images ne passent jamais par un appel d'outil (ticket Surface MCP) : l'outil
 get_photo_upload_url rend l'adresse de cette route, que l'agent appelle avec la
@@ -12,12 +15,13 @@ from typing import Annotated
 
 import structlog
 from fastapi import APIRouter, File, Header, Request, UploadFile
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 
 from atelier.api.mcp_route import API_KEY_HEADER
 from atelier.connectors.auth import resolve_authenticate
 from atelier.images.normalize import MAX_UPLOAD_BYTES, InvalidImageError
 from atelier.images.photos import CandidateNotFoundError, resolve_add_candidate_photo
+from atelier.pages.reading import db_page_image
 
 log = structlog.get_logger(__name__)
 
@@ -52,3 +56,25 @@ async def upload_photo(
         {"photo_id": photo.id, "candidate_id": candidate_id, "kind": photo.kind},
         status_code=201,
     )
+
+
+@router.get("/pushed-pages/{page_id}/images/{position}", response_model=None)
+async def pushed_page_image(
+    request: Request,
+    page_id: int,
+    position: int,
+    authorization: Annotated[str | None, Header()] = None,
+    x_api_key: Annotated[str | None, Header(alias=API_KEY_HEADER)] = None,
+) -> Response:
+    # Rendue par l'outil get_pushed_page : l'agent la lit avec la MÊME accréditation
+    # que /mcp, puisque /media (servi à l'interface) n'en vérifie aucune.
+    scheme, _, bearer = (authorization or "").partition(" ")
+    raw = bearer.strip() if scheme.lower() == "bearer" else (x_api_key or "").strip()
+    if not raw or await resolve_authenticate(request.app.state.pool, raw) is None:
+        return JSONResponse({"error": "authentification requise"}, status_code=401)
+    async with request.app.state.pool.acquire() as conn:
+        image = await db_page_image(conn, page_id, position)
+    if image is None:
+        return JSONResponse({"error": "image introuvable"}, status_code=404)
+    store = request.app.state.image_store
+    return FileResponse(store.resolve(image.file_path), media_type="image/jpeg")

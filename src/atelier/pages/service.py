@@ -64,6 +64,7 @@ class PushedPage:
     html_bytes: int
     pushed_at: datetime
     image_count: int
+    analysis_status: str = "en_attente"
 
 
 def page_dir(page_id_hint: str) -> str:
@@ -195,7 +196,8 @@ async def _db_insert_page(
 _SELECT = """
 SELECT p.id, k.name AS capturer_name, p.url, p.host, p.title, p.extension_version,
        p.html_path, p.html_bytes, p.pushed_at,
-       (SELECT count(*) FROM pushed_page_images i WHERE i.page_id = p.id) AS image_count
+       (SELECT count(*) FROM pushed_page_images i WHERE i.page_id = p.id) AS image_count,
+       p.analysis_status
   FROM pushed_pages p JOIN capturers k ON k.id = p.capturer_id
 """
 
