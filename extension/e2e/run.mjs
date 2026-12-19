@@ -4,6 +4,7 @@ import puppeteer from "puppeteer";
 const EXT = "/ext";
 const ATELIER = process.env.ATELIER_URL;
 const TOKEN = process.env.CAPTURE_TOKEN;
+const RUN = Date.now(); // URL uniques par exécution : la base de test garde les précédentes
 const results = [];
 const check = (name, ok, info = "") => { results.push({ name, ok, info }); console.log(`${ok ? "OK " : "KO "} ${name} ${info}`); };
 
@@ -40,7 +41,7 @@ async function configure(baseUrl, token) {
 }
 
 // 1. Sans configuration : l'écran de configuration s'ouvre au lieu d'échouer.
-await page.goto("http://boutique-fictive.test/robe.html");
+await page.goto(`http://boutique-fictive.test/robe.html?run=${RUN}`);
 await page.triggerExtensionAction(extension);
 const opened = await browser.waitForTarget((t) => t.url().endsWith("/options.html"), { timeout: 10000 }).then(() => true, () => false);
 check("sans configuration, l'écran de configuration s'ouvre", opened);
@@ -62,7 +63,7 @@ check("second clic : pas de second envoi, vrai résultat affiché",
 
 // 4 bis. Fenêtre fermée en plein envoi (second clic sur l'icône dans un vrai Chrome) :
 // l'envoi va au bout quand même, et le clic suivant affiche son résultat réel.
-await page.goto("http://boutique-fictive.test/robe.html?v=ferme");
+await page.goto(`http://boutique-fictive.test/robe.html?v=ferme&run=${RUN}`);
 await page.bringToFront();
 const closedEarly = await click(false);
 await closedEarly.close();
@@ -72,20 +73,20 @@ check("fenêtre fermée en plein envoi : l'envoi aboutit et son résultat est af
   afterClose.text === "Capture créée.", JSON.stringify(afterClose));
 
 // 5. Site sans adaptateur : URL seule, et c'est dit.
-await page.goto("http://autre-site.test/autre.html");
+await page.goto(`http://autre-site.test/autre.html?run=${RUN}`);
 const generic = await click();
 check("site sans adaptateur : URL seule, dit à la personne", generic.text === "Capture créée." && generic.details.some((d) => d.includes("sans adaptateur")), JSON.stringify(generic));
 
 // 6. Jeton refusé.
 await configure(ATELIER, "atl_cap_mauvais");
-await page.goto("http://boutique-fictive.test/robe.html?v=2");
+await page.goto(`http://boutique-fictive.test/robe.html?v=2&run=${RUN}`);
 await page.bringToFront();
 const refused = await click();
 check("jeton refusé affiché", refused.text.startsWith("Jeton refusé"), refused.text);
 
 // 7. Atelier injoignable.
 await configure("http://172.17.0.1:1", TOKEN);
-await page.goto("http://boutique-fictive.test/robe.html?v=3");
+await page.goto(`http://boutique-fictive.test/robe.html?v=3&run=${RUN}`);
 await page.bringToFront();
 const down = await click();
 check("atelier injoignable affiché", down.text.startsWith("Atelier injoignable"), down.text);
