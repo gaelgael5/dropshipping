@@ -14,6 +14,7 @@ from atelier.vault.cipher import SecretCipher
 from atelier.web import (
     candidate_page,
     capturers_page,
+    captures_page,
     categories_page,
     connectors_page,
     pages,
@@ -49,6 +50,7 @@ def create_app(settings: Settings, pool: asyncpg.Pool) -> FastAPI:
     app.include_router(photos.router)
     app.include_router(secrets_page.router)
     app.include_router(capturers_page.router)
+    app.include_router(captures_page.router)
     app.include_router(providers_page.router)
     app.include_router(health.router)
     app.include_router(capture.router)

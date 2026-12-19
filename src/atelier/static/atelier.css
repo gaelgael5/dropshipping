@@ -135,3 +135,8 @@ button.secondary { background: #eef1f6; color: var(--fg); }
 .dialog-section { border-top: 1px solid var(--line); margin-top: 0.75rem; padding-top: 0.25rem; display: grid; gap: 0.5rem; }
 .dialog-section h3 { margin: 0.5rem 0 0; }
 .cat-name { white-space: nowrap; }
+/* Écran Captures : filtres sur une ligne, repliés sur mobile. */
+.filters { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; margin: 0.5rem 0 1rem; }
+.filters label { display: flex; flex-direction: column; font-size: 0.85rem; gap: 0.2rem; }
+a.button { display: inline-block; padding: 0.4rem 0.8rem; border-radius: 6px; text-decoration: none; border: 1px solid currentColor; }
+details summary { cursor: pointer; list-style: none; }
