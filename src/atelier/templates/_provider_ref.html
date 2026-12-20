@@ -17,17 +17,18 @@
     {% if secret_error %}<p class="msg msg-error" role="alert">{{ secret_error }}</p>{% endif %}
     <label for="s-cat">Catégorie</label>
     <select id="s-cat" name="s_category" form="p-secret-detached">
-      {% for c in secret_categories %}<option value="{{ c.id }}"{% if secret_values.get('s_category') == c.id|string %} selected{% endif %}>{{ c.label }} ({{ c.slug }})</option>{% endfor %}
-      <option value="new"{% if not secret_categories or secret_values.get('s_category') == 'new' %} selected{% endif %}>+ nouvelle catégorie…</option>
+      {# Par défaut, la catégorie du type de fournisseur (une catégorie par fournisseur). #}
+      {% for c in secret_categories %}<option value="{{ c.id }}" data-slug="{{ c.slug }}"{% if secret_values.get('s_category') == c.id|string or (not secret_values.get('s_category') and c.slug == kind) %} selected{% endif %}>{{ c.label }} ({{ c.slug }})</option>{% endfor %}
+      <option value="new"{% if secret_values.get('s_category') == 'new' or (not secret_values.get('s_category') and kind not in secret_categories|map(attribute='slug')|list) %} selected{% endif %}>+ nouvelle catégorie…</option>
     </select>
-    <input name="s_new_category" form="p-secret-detached" maxlength="40" placeholder="nouvelle catégorie (ex. ia)"
-           value="{{ secret_values.get('s_new_category', '') }}" aria-label="Identifiant de la nouvelle catégorie">
+    <input id="s-new-cat" name="s_new_category" form="p-secret-detached" maxlength="40" placeholder="nouvelle catégorie (ex. deepseek)"
+           value="{{ secret_values.get('s_new_category', kind or '') }}" aria-label="Identifiant de la nouvelle catégorie">
     <label for="s-name">Nom de la clef</label>
-    <input id="s-name" name="s_name" form="p-secret-detached" maxlength="64" placeholder="deepseek"
-           value="{{ secret_values.get('s_name', '') }}">
+    <input id="s-name" name="s_name" form="p-secret-detached" maxlength="64" placeholder="api_key"
+           value="{{ secret_values.get('s_name', 'api_key') }}">
     <label for="s-value">Valeur</label>
     <input id="s-value" name="s_value" form="p-secret-detached" type="password" autocomplete="off">
-    <button type="button" hx-post="/providers/secret" hx-include="#p-secret-new"
+    <button type="button" hx-post="/providers/secret" hx-include="#p-secret-new, #p-kind"
             hx-target="#p-ref-wrap" hx-swap="outerHTML">Enregistrer la clef</button>
   </div>
 </div>

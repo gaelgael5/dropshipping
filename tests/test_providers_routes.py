@@ -42,10 +42,11 @@ def _state(client: httpx.AsyncClient) -> Any:
 
 
 async def _store_key(
-    client: httpx.AsyncClient, pool: asyncpg.Pool, name: str = "gemini_api_key"
+    client: httpx.AsyncClient, pool: asyncpg.Pool, name: str = "api_key", category: str = "gemini"
 ) -> None:
-    ia = await pool.fetchval("SELECT id FROM secret_categories WHERE slug = 'ia'")
-    await vault.resolve_add_secret(pool, _state(client).secret_cipher, ia, name, KEY)
+    # Une catégorie par fournisseur : la clef de Gemini se range sous « gemini ».
+    cat = await pool.fetchval("SELECT id FROM secret_categories WHERE slug = $1", category)
+    await vault.resolve_add_secret(pool, _state(client).secret_cipher, cat, name, KEY)
 
 
 def _form(**over: str) -> dict[str, str]:
@@ -74,7 +75,7 @@ async def test_add_form_offers_kinds_and_vault_refs_in_selects(
     assert (
         '<select id="p-kind" name="kind"' in form and '<select id="p-ref" name="secret_ref"' in form
     )
-    assert '<option value="ia/gemini_api_key"' in form
+    assert '<option value="gemini/api_key"' in form
     assert 'value="gemini-3.6-flash"' in form  # modèles par défaut du type sélectionné
     # Lien vers la page où créer la clef : celui du type affiché, et celui de chaque type
     # pour le changement de type (DeepSeek compris).
@@ -131,7 +132,7 @@ async def test_check_without_key_names_ref_and_records_failure(
     app_client: httpx.AsyncClient, migrated_pool: asyncpg.Pool
 ) -> None:
     reply = await app_client.post("/providers/gemini/check")
-    assert "Connexion en échec" in reply.text and "ia/gemini_api_key" in reply.text
+    assert "Connexion en échec" in reply.text and "gemini/api_key" in reply.text
     ok = await migrated_pool.fetchval("SELECT last_check_ok FROM ai_providers WHERE name='gemini'")
     assert ok is False
 
@@ -158,7 +159,7 @@ async def test_check_with_valid_key_records_success(
     )
     # Modifier la configuration efface le résultat, qui portait sur l'ancienne.
     await app_client.post(
-        "/providers/gemini", data=_form(kind="gemini", secret_ref="ia/gemini_api_key")
+        "/providers/gemini", data=_form(kind="gemini", secret_ref="gemini/api_key")
     )
     assert (
         await migrated_pool.fetchval("SELECT last_check_ok FROM ai_providers WHERE name='gemini'")
@@ -169,7 +170,7 @@ async def test_check_with_valid_key_records_success(
 async def test_second_openai_config_uses_openai_client(
     app_client: httpx.AsyncClient, migrated_pool: asyncpg.Pool
 ) -> None:
-    await _store_key(app_client, migrated_pool, "openai_bis_key")
+    await _store_key(app_client, migrated_pool, "openai_bis_key", category="ia")
     await app_client.post("/providers", data=_form())
     hosts: list[str] = []
 
@@ -228,3 +229,25 @@ async def test_secret_popup_errors_stay_open_and_never_echo_the_value(
     assert why in reply.text.lower() or why in reply.text
     assert "sk-secret-77" not in reply.text
     assert "hidden" not in reply.text.split('id="p-secret-new"')[1][:60]
+
+
+async def test_one_secret_category_per_provider_and_popup_defaults_to_it(
+    app_client: httpx.AsyncClient, migrated_pool: asyncpg.Pool
+) -> None:
+    slugs = {r["slug"] for r in await migrated_pool.fetch("SELECT slug FROM secret_categories")}
+    assert {"gemini", "openai", "deepseek"} <= slugs
+    # Fournisseurs créés d'office sans clef enregistrée : rangés sous leur catégorie.
+    refs = dict(await migrated_pool.fetch("SELECT name, secret_ref FROM ai_providers"))
+    assert refs == {"gemini": "gemini/api_key", "openai": "openai/api_key"}
+    form = (await app_client.get("/providers/new")).text
+    gemini_id = await migrated_pool.fetchval(
+        "SELECT id FROM secret_categories WHERE slug = 'gemini'"
+    )
+    assert f'<option value="{gemini_id}" data-slug="gemini" selected>' in form
+    assert 'value="api_key"' in form
+    created = await app_client.post("/providers/secret", data={
+        "kind": "deepseek", "s_category": str(await migrated_pool.fetchval(
+            "SELECT id FROM secret_categories WHERE slug = 'deepseek'")),
+        "s_name": "api_key", "s_value": "sk-ds-1",
+    })  # fmt: skip
+    assert '<option value="deepseek/api_key" selected>' in created.text

@@ -35,10 +35,10 @@ async def _secret_categories(request: Request) -> list[vault.CategoryInfo]:
 
 async def _ref_block(
     request: Request, cur_ref: str = "", error: str | None = None,
-    values: dict[str, str] | None = None,
+    values: dict[str, str] | None = None, kind: str = "",
 ) -> HTMLResponse:  # fmt: skip
     context = {
-        "refs": await _secret_refs(request), "cur_ref": cur_ref,
+        "refs": await _secret_refs(request), "cur_ref": cur_ref, "kind": kind,
         "secret_categories": await _secret_categories(request),
         "secret_open": error is not None, "secret_error": error,
         # La valeur de la clef n'est JAMAIS renvoyée dans la page, même en erreur.
@@ -50,7 +50,7 @@ async def _ref_block(
 @router.post("/providers/secret")
 async def add_secret_from_provider_form(
     request: Request, s_category: FormStr = "", s_new_category: FormStr = "",
-    s_name: FormStr = "", s_value: FormStr = "",
+    s_name: FormStr = "", s_value: FormStr = "", kind: FormStr = "",
 ) -> HTMLResponse:  # fmt: skip
     """Crée une clef dans le coffre depuis la fenêtre du fournisseur, et la sélectionne."""
     pool, cipher = request.app.state.pool, request.app.state.secret_cipher
@@ -67,12 +67,12 @@ async def add_secret_from_provider_form(
             raise vault.VaultError("catégorie invalide")
         await vault.resolve_add_secret(pool, cipher, category_id, s_name, s_value)
     except vault.VaultError as exc:
-        return await _ref_block(request, error=_sentence(exc), values=values)
+        return await _ref_block(request, error=_sentence(exc), values=values, kind=kind)
     except vault.VaultNotFoundError:
-        return await _ref_block(request, error="Catégorie introuvable.", values=values)
+        return await _ref_block(request, error="Catégorie introuvable.", values=values, kind=kind)
     async with pool.acquire() as conn:
         slug = await conn.fetchval("SELECT slug FROM secret_categories WHERE id = $1", category_id)
-    return await _ref_block(request, cur_ref=f"{slug}/{s_name.strip()}")
+    return await _ref_block(request, cur_ref=f"{slug}/{s_name.strip()}", kind=kind)
 
 
 async def _get_or_404(request: Request, name: str) -> registry.ProviderSettings:

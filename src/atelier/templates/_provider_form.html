@@ -29,7 +29,7 @@
   <p class="hint">Minuscules, chiffres et _ . Il désigne la configuration dans le code et ne change plus.</p>
   {% endif %}
   <label for="p-ref">Clef (dans le coffre)</label>
-  {% include "_provider_ref.html" %}
+  {% with kind = cur_kind %}{% include "_provider_ref.html" %}{% endwith %}
   <label for="p-text">Modèle texte</label>
   <input id="p-text" name="text_model" required maxlength="100" value="{{ val('text_model', cur_defaults[0]) }}">
   <label for="p-image">Modèle image</label>
@@ -38,6 +38,12 @@
   <script>
     document.getElementById("p-kind").addEventListener("change", (e) => {
       const opt = e.target.selectedOptions[0];
+      // La clef proposée se range dans la catégorie du fournisseur choisi.
+      const cat = document.getElementById("s-cat");
+      const match = cat && [...cat.options].find((o) => o.dataset.slug === e.target.value);
+      if (cat) { cat.value = match ? match.value : "new"; }
+      const newCat = document.getElementById("s-new-cat");
+      if (newCat) { newCat.value = e.target.value; }
       const link = document.getElementById("p-keypage");
       link.href = opt.dataset.keypage;
       link.textContent = opt.dataset.keypage;

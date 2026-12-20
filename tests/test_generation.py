@@ -314,8 +314,8 @@ async def test_order_rules(world: World) -> None:
 async def test_provider_key_never_reaches_job_row(world: World) -> None:
     key = "sk-cle-secrete-123456789"
     cipher = SecretCipher(bytes.fromhex("ab" * 32))
-    ia = await world.pool.fetchval("SELECT id FROM secret_categories WHERE slug = 'ia'")
-    await vault.resolve_add_secret(world.pool, cipher, ia, "openai_api_key", key)
+    cat = await world.pool.fetchval("SELECT id FROM secret_categories WHERE slug = 'openai'")
+    await vault.resolve_add_secret(world.pool, cipher, cat, "api_key", key)
     async with world.pool.acquire() as conn:
         await db_set_order(conn, "image", "openai", None)
     job_id = await _request(world)
