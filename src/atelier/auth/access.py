@@ -50,7 +50,7 @@ PUBLIC = _rules(
     ("GET", r"/auth/callback"),
 )
 # Toute personne connectée, même en attente de validation ou refusée.
-ANY_ACCOUNT = _rules(("GET", WAITING_PATH), ("POST", r"/auth/logout"))
+ANY_ACCOUNT = _rules(("GET", WAITING_PATH), ("POST", r"/auth/logout"), ("GET", r"/a-propos"))
 # Espace du freelance (décision de Gael du 20 décembre 2026 : « son espace seulement »).
 FREELANCE = _rules(
     ("GET", r"/extension"),

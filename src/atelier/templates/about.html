@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}À propos — Atelier d'annonces{% endblock %}
+{% block content %}
+<div class="page-head"><h1>À propos</h1></div>
+<div class="table-wrap">
+  <table class="queue-table">
+    <tbody>
+      <tr><th>Branche</th><td>{{ info.branch or "inconnue" }}</td></tr>
+      <tr><th>Commit</th><td>{% if info.commit %}<code title="{{ info.commit }}">{{ info.short_commit }}</code>{% else %}inconnu{% endif %}</td></tr>
+      <tr><th>Image construite le</th><td>{{ info.built_at.astimezone(tz).strftime("%d/%m/%Y à %H:%M:%S") if info.built_at else "inconnu" }}</td></tr>
+    </tbody>
+  </table>
+</div>
+{% endblock %}

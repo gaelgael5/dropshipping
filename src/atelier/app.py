@@ -11,11 +11,13 @@ from atelier.api import capture, health, mcp_route, oauth_routes, pages_api, pho
 from atelier.auth import routes as auth_routes
 from atelier.auth.access import AccessMiddleware
 from atelier.auth.oidc import OidcClient
+from atelier.build_info import file_read_build_info
 from atelier.config import Settings
 from atelier.form_encoding import Utf8FormBodyMiddleware
 from atelier.images.store import ImageStore
 from atelier.vault.cipher import SecretCipher
 from atelier.web import (
+    about_page,
     accounts_page,
     candidate_page,
     capturers_page,
@@ -70,6 +72,7 @@ def create_app(settings: Settings, pool: asyncpg.Pool) -> FastAPI:
     app.state.analysis_wakeup = asyncio.Event()
     # Réveille la complétion par l'IA dès qu'une relance est demandée.
     app.state.completion_wakeup = asyncio.Event()
+    app.state.build_info = file_read_build_info()
     # Sans configuration, aucun client : la page de connexion répond « indisponible »
     # et tout reste fermé (le démarrage réel exige la configuration, voir __main__).
     app.state.oidc = _oidc_client(settings)
@@ -98,5 +101,6 @@ def create_app(settings: Settings, pool: asyncpg.Pool) -> FastAPI:
     app.include_router(extension_page.router)
     app.include_router(auth_routes.router)
     app.include_router(accounts_page.router)
+    app.include_router(about_page.router)
     app.include_router(prompts_page.router)
     return app

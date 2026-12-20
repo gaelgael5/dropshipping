@@ -20,8 +20,13 @@
     <nav class="site-nav"><a href="/moi">Mon espace</a><a href="/extension">Extension</a></nav>
     {% endif %}
     {% if account %}
-    <form method="post" action="/auth/logout" class="site-logout"><span class="small muted">{{ account.label }}</span>
-      <button type="submit" class="link">Se déconnecter</button></form>
+    <details class="user-menu">
+      <summary>{{ account.label }}</summary>
+      <div class="user-menu-items">
+        <a href="/a-propos">À propos</a>
+        <form method="post" action="/auth/logout"><button type="submit" class="link">Se déconnecter</button></form>
+      </div>
+    </details>
     {% endif %}
   </header>
   <main class="content">
