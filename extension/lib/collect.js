@@ -18,9 +18,40 @@ export async function collectPage(maxImageBytes) {
     return img.currentSrc || img.src;
   };
   const sources = [];
-  for (const img of document.images) {
-    const src = best(img);
+  const add = (src) => {
     if (src && /^(https?|data):/.test(src) && !sources.includes(src)) sources.push(src);
+  };
+  for (const img of document.images) add(best(img));
+  // Photos du produit déclarées dans les données schema.org (JSON-LD) de la page :
+  // beaucoup de sites (Shein…) n'affichent la galerie qu'en vignettes, alors que ces
+  // données donnent les grandes versions. Elles servent de modèles pour reproduire
+  // fidèlement le vêtement (décision de Gael, 20 décembre 2026). Générique : aucun site
+  // nommé. Seules les images du produit lui-même (pas celles de ses variantes, qui
+  // répètent souvent la première en petit), et au plus MAX_LD_IMAGES.
+  const MAX_LD_IMAGES = 20;
+  const ldImages = [];
+  const imageUrls = (value) => {
+    const list = Array.isArray(value) ? value : [value];
+    return list
+      .map((v) => (typeof v === "string" ? v : v && (v.contentUrl || v.url)))
+      .filter((v) => typeof v === "string" && v);
+  };
+  const visit = (node, depth) => {
+    if (!node || typeof node !== "object" || depth > 6) return;
+    if (Array.isArray(node)) { node.forEach((n) => visit(n, depth + 1)); return; }
+    const types = [].concat(node["@type"] || []);
+    if (types.some((t) => t === "Product" || t === "ProductGroup")) {
+      for (const u of imageUrls(node.image)) ldImages.push(u);
+    }
+    for (const [key, child] of Object.entries(node)) {
+      if (key !== "hasVariant" && key !== "image") visit(child, depth + 1);
+    }
+  };
+  for (const script of document.querySelectorAll('script[type="application/ld+json"]')) {
+    try { visit(JSON.parse(script.textContent || ""), 0); } catch (_) { /* JSON-LD illisible : ignoré */ }
+  }
+  for (const u of ldImages.slice(0, MAX_LD_IMAGES)) {
+    try { add(new URL(u, document.baseURI).href); } catch (_) { /* adresse invalide : ignorée */ }
   }
   const images = [];
   const failed = [];

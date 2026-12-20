@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Atelier d'annonces — pousser une page",
   "description": "Clic droit sur une page → « Pousser sur le site » : envoie la page et ses photos à l'atelier d'annonces.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "minimum_chrome_version": "116",
   "permissions": [
     "activeTab",
