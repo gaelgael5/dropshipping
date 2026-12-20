@@ -14,9 +14,13 @@
   <select id="p-kind" name="kind" required>
     {% for key, label in kinds.items() %}
     <option value="{{ key }}" data-text="{{ defaults[key][0] }}" data-image="{{ defaults[key][1] }}"
+            data-keypage="{{ key_pages.get(key, '') }}"
             {% if cur_kind == key %}selected{% endif %}>{{ label }}</option>
     {% endfor %}
   </select>
+  <p class="hint">Clef d'API à créer sur
+    <a id="p-keypage" href="{{ key_pages.get(cur_kind, '') }}" target="_blank" rel="noopener noreferrer">{{ key_pages.get(cur_kind, '') }}</a>,
+    puis à enregistrer sur la page <a href="/secrets">Secrets</a>.</p>
   <label for="p-label">Libellé</label>
   <input id="p-label" name="label" required maxlength="100" value="{{ val('label') }}" placeholder="OpenAI — compte principal">
   {% if not editing %}
@@ -36,16 +40,19 @@
   <label for="p-image">Modèle image</label>
   {# Vide pour DeepSeek, qui ne génère pas d'images. #}
   <input id="p-image" name="image_model" maxlength="100" value="{{ val('image_model', cur_defaults[1]) or '' }}">
-  {% if not editing %}
-  {# À l'ajout seulement : changer de type propose les modèles par défaut de ce type. #}
   <script>
     document.getElementById("p-kind").addEventListener("change", (e) => {
       const opt = e.target.selectedOptions[0];
+      const link = document.getElementById("p-keypage");
+      link.href = opt.dataset.keypage;
+      link.textContent = opt.dataset.keypage;
+      {# À l'ajout seulement : changer de type propose les modèles par défaut de ce type. #}
+      {% if not editing %}
       document.getElementById("p-text").value = opt.dataset.text;
       document.getElementById("p-image").value = opt.dataset.image;
+      {% endif %}
     });
   </script>
-  {% endif %}
   <div class="dialog-actions">
     <button type="button" class="secondary" onclick="this.closest('dialog').close()">Annuler</button>
     <button type="submit">{{ "Enregistrer" if editing else "Ajouter" }}</button>

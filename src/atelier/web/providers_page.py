@@ -41,7 +41,7 @@ async def _form(
     context = {
         "provider": provider, "error": error, "values": values or {},
         "kinds": registry.KINDS, "defaults": registry.DEFAULT_MODELS,
-        "refs": await _secret_refs(request),
+        "key_pages": registry.KEY_PAGES, "refs": await _secret_refs(request),
     }  # fmt: skip
     # 200 même en erreur : HTMX n'insère pas une 4xx, la fenêtre doit garder son message.
     return templates.TemplateResponse(request, "_provider_form.html", context)
@@ -65,6 +65,7 @@ async def show_providers(request: Request) -> HTMLResponse:
     return templates.TemplateResponse(
         request, "providers.html",
         {"providers": providers, "present_refs": refs, "kinds": registry.KINDS,
+         "key_pages": registry.KEY_PAGES,
          "orders": orders, "usage_labels": USAGE_LABELS},
     )  # fmt: skip
 

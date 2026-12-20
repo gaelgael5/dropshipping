@@ -37,6 +37,13 @@ DEFAULT_MODELS: dict[str, tuple[str, str]] = {
     # deepseek-flash : le modèle DeepSeek qui lit les images (photos modèles).
     "deepseek": ("deepseek-flash", ""),
 }
+# Page où l'on crée la clef d'API de chaque type (demande de Gael du 20 décembre 2026) :
+# affichée sur la fenêtre d'ajout et dans la liste, pour ne pas chercher où la prendre.
+KEY_PAGES: dict[str, str] = {
+    "gemini": "https://aistudio.google.com/apikey",
+    "openai": "https://platform.openai.com/api-keys",
+    "deepseek": "https://platform.deepseek.com/api_keys",
+}
 MODEL_RE = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
 REF_RE = re.compile(r"^[a-z][a-z0-9_]{0,39}/[a-z][a-z0-9_]{0,63}$")

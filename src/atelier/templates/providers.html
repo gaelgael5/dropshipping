@@ -22,7 +22,8 @@ Chaque configuration lit sa clef dans le coffre (page <a href="/secrets">Secrets
     {% for p in providers %}
       <tr>
         <td>{{ p.label }}<br><code class="small muted">{{ p.name }}</code></td>
-        <td><span class="badge">{{ kinds.get(p.kind, p.kind) }}</span></td>
+        <td><span class="badge">{{ kinds.get(p.kind, p.kind) }}</span>
+          {% if key_pages.get(p.kind) %}<br><a class="small" href="{{ key_pages[p.kind] }}" target="_blank" rel="noopener noreferrer">obtenir une clef</a>{% endif %}</td>
         <td><code class="small">{{ p.secret_ref }}</code>
           {% if p.secret_ref not in present_refs %}<br><span class="badge badge-err">absente du coffre</span>{% endif %}</td>
         <td><code class="small">{{ p.text_model }}</code></td>

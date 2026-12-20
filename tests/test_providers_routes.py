@@ -76,6 +76,13 @@ async def test_add_form_offers_kinds_and_vault_refs_in_selects(
     )
     assert '<option value="ia/gemini_api_key"' in form
     assert 'value="gemini-3.6-flash"' in form  # modèles par défaut du type sélectionné
+    # Lien vers la page où créer la clef : celui du type affiché, et celui de chaque type
+    # pour le changement de type (DeepSeek compris).
+    assert 'id="p-keypage" href="https://aistudio.google.com/apikey"' in form
+    assert 'data-keypage="https://platform.deepseek.com/api_keys"' in form
+    assert 'data-keypage="https://platform.openai.com/api-keys"' in form
+    listing = (await app_client.get("/providers")).text
+    assert "obtenir une clef" in listing and "https://platform.openai.com/api-keys" in listing
 
 
 async def test_add_then_edit_then_delete(
