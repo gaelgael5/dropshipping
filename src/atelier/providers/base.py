@@ -68,7 +68,10 @@ class ProviderClient:
     async def check_model(self, model: str) -> None:
         raise NotImplementedError
 
-    async def generate_text(self, prompt: str, system: str | None = None) -> str:
+    async def generate_text(
+        self, prompt: str, system: str | None = None, images: list[ImageInput] | None = None
+    ) -> str:
+        """Texte produit par le modèle ; images : photos jointes au message (lecture)."""
         raise NotImplementedError
 
     async def edit_image(self, prompt: str, images: list[ImageInput]) -> bytes:

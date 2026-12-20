@@ -117,13 +117,39 @@ async def _analyse(pool: asyncpg.Pool, store: ImageStore, claim: _Claim) -> None
     # normalisation d'URL, et « une URL déjà connue ne crée ni ne modifie rien ».
     capture = await resolve_capture(pool, store, claim.capturer_id, details, photos)
     if capture.created:
+        await _db_keep_source(pool, capture.candidate_id, details.title, result.source_text)
         await _db_finish(pool, claim, "annonce_creee", None, stored.version, capture.candidate_id)
+        await _db_queue_completion(pool, claim)
     else:
         by = f" par {capture.first_capturer}" if capture.first_capturer else ""
         await _db_finish(
             pool, claim, "deja_connue", f"article déjà capturé{by}", stored.version,
             capture.candidate_id,
         )  # fmt: skip
+
+
+async def _db_keep_source(
+    pool: asyncpg.Pool, candidate_id: int, title: str | None, source_text: str | None
+) -> None:
+    # Le titre lu est mémorisé : tant que la fiche le garde tel quel, il n'a pas été
+    # retouché à la main et la complétion peut le remplacer par sa version française.
+    await pool.execute(
+        "UPDATE candidates SET source_title = $2, source_text = $3 WHERE id = $1",
+        candidate_id, title, source_text,
+    )  # fmt: skip
+
+
+async def _db_queue_completion(pool: asyncpg.Pool, claim: _Claim) -> None:
+    # Mise en file seulement si le site a un prompt associé : sans prompt, la fiche
+    # reste telle que la lecture l'a produite (la complétion est un complément).
+    queued = await pool.fetchval(
+        "UPDATE pushed_pages SET completion_status = 'en_attente', completion_detail = NULL"
+        " WHERE id = $1 AND EXISTS (SELECT 1 FROM site_prompts WHERE host = $2)"
+        " RETURNING 1",
+        claim.page_id, claim.host,
+    )  # fmt: skip
+    if queued:
+        log.info("completion_en_file", page_id=claim.page_id, hote=claim.host)
 
 
 async def resolve_analyse_next(pool: asyncpg.Pool, store: ImageStore) -> int | None:

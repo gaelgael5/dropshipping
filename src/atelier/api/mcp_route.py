@@ -13,6 +13,8 @@ from atelier.api.public_url import resolve_public_base
 from atelier.connectors.auth import resolve_authenticate
 from atelier.mcp.server import handle_message
 from atelier.mcp.tools import ToolContext
+from atelier.providers.base import ProviderClient
+from atelier.providers.registry import ProviderSettings, resolve_client
 
 router = APIRouter(tags=["mcp"])
 
@@ -69,10 +71,15 @@ async def mcp_endpoint(
             {"jsonrpc": "2.0", "id": None, "error": {"code": -32600, "message": "lots refusés"}},
             status_code=400,
         )
+    pool, cipher = request.app.state.pool, request.app.state.secret_cipher
+
+    async def client_for(settings: ProviderSettings) -> ProviderClient:
+        return await resolve_client(pool, cipher, settings)
+
     ctx = ToolContext(
-        request.app.state.pool, request.app.state.image_store,
+        pool, request.app.state.image_store,
         resolve_public_base(request), request.app.state.generation_wakeup, who.label,
-        request.app.state.analysis_wakeup,
+        request.app.state.analysis_wakeup, client_for, request.app.state.completion_wakeup,
     )  # fmt: skip
     reply = await handle_message(ctx, who, message)
     if reply is None:

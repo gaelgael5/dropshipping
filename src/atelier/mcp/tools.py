@@ -34,6 +34,10 @@ class ToolContext:
     wakeup: asyncio.Event | None = None  # réveil du worker de génération
     caller: str | None = None  # nom de la clef ou du client OAuth, pour la traçabilité
     analysis_wakeup: asyncio.Event | None = None  # réveil du service d'analyse des pages
+    # Fabrique de clients des fournisseurs IA (clé déchiffrée au point d'appel) ; absente
+    # dans les tests qui n'appellent aucun modèle.
+    client_factory: Callable[[Any], Awaitable[Any]] | None = None
+    completion_wakeup: asyncio.Event | None = None  # réveil de la complétion par l'IA
 
 
 Handler = Callable[[ToolContext, dict[str, Any]], Awaitable[Any]]

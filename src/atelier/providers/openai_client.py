@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+from typing import Any
 
 from atelier.providers.base import ImageInput, ProviderClient
 from atelier.providers.errors import ErrorKind, ProviderError
@@ -20,9 +21,19 @@ class OpenAIClient(ProviderClient):
         # Lecture de la fiche du modèle : valide clef ET nom du modèle sans rien générer.
         await self._request("GET", f"/models/{model}")
 
-    async def generate_text(self, prompt: str, system: str | None = None) -> str:
-        messages = [{"role": "system", "content": system}] if system else []
-        messages.append({"role": "user", "content": prompt})
+    async def generate_text(
+        self, prompt: str, system: str | None = None, images: list[ImageInput] | None = None
+    ) -> str:
+        messages: list[dict[str, Any]] = [{"role": "system", "content": system}] if system else []
+        content: Any = prompt
+        if images:
+            # Images jointes en « data URL » : rien n'est hébergé ni envoyé ailleurs.
+            content = [{"type": "text", "text": prompt}] + [
+                {"type": "image_url", "image_url": {
+                    "url": f"data:{img.mime_type};base64,{base64.b64encode(img.data).decode()}"}}
+                for img in images
+            ]  # fmt: skip
+        messages.append({"role": "user", "content": content})
         data = await self._request(
             "POST",
             "/chat/completions",

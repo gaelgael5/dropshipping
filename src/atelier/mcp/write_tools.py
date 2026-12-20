@@ -27,6 +27,7 @@ from atelier.generation.service import (
 )
 from atelier.mcp.category_tools import CATEGORY_TOOLS
 from atelier.mcp.page_tools import PAGE_TOOLS
+from atelier.mcp.prompt_tools import PROMPT_TOOLS
 from atelier.mcp.reading_tools import READING_TOOLS, RELAUNCH_TOOL
 from atelier.mcp.settings_tools import SETTINGS_TOOLS
 from atelier.mcp.tools import _ID, TOOLS, Tool, ToolContext, ToolInputError, _int, _schema
@@ -228,4 +229,5 @@ ALL_TOOLS: dict[str, Tool] = {
     RELAUNCH_TOOL.name: RELAUNCH_TOOL,
     **{t.name: t for t in CATEGORY_TOOLS},
     **{t.name: t for t in SETTINGS_TOOLS},
+    **{t.name: t for t in PROMPT_TOOLS},
 }

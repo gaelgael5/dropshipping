@@ -22,6 +22,9 @@ MAX_SELECTOR = 500
 
 FieldName = Literal[
     "title", "description", "composition", "price", "currency", "shop_name", "site_item_id",
+    # Texte du site (description, caractéristiques) gardé comme SOURCE de la candidate :
+    # il nourrit la complétion par l'IA et ne remplace jamais la description master.
+    "source_text",
 ]  # fmt: skip
 
 

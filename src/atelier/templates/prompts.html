@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Prompts — Atelier d'annonces{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Prompts</h1></div>
+<p class="muted small">Consignes données à l'IA pour compléter la fiche master après la lecture d'une page.
+Le format de la réponse est fixé par l'atelier : titre et description en français, marque, catégorie (choisie
+dans l'arbre), taille de colis, expédition depuis l'Europe et prompt photo. Seuls les champs encore vides sont remplis.</p>
+{% if error %}<p class="msg msg-err" role="alert">{{ error[:1]|upper }}{{ error[1:] }}.</p>{% endif %}
+
+<h2>Sites</h2>
+{% if hosts %}
+<div class="table-wrap">
+  <table class="queue-table">
+    <thead><tr><th>Site</th><th>Prompt associé</th></tr></thead>
+    <tbody>
+    {% for host in hosts %}
+      <tr><td>{{ host }}</td><td>
+        <form method="post" action="/prompts/sites" class="inline">
+          <input type="hidden" name="host" value="{{ host }}">
+          <select name="prompt_id" aria-label="Prompt de {{ host }}">
+            <option value="">— aucun —</option>
+            {% for pid, versions in prompts.items() %}
+            <option value="{{ pid }}" {% if sites.get(host) and sites[host][0] == pid %}selected{% endif %}>{{ versions[0].name }}</option>
+            {% endfor %}
+          </select>
+          <button type="submit" class="link">Associer</button>
+        </form></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="empty">Aucun site paramétré pour l'instant.</p>
+{% endif %}
+
+<h2>Prompts</h2>
+{% for pid, versions in prompts.items() %}
+<section class="capture" id="prompt-{{ pid }}">
+  <h3>{{ versions[0].name }} <span class="muted small">n° {{ pid }}</span></h3>
+  {% for v in versions %}
+  <details {% if v.is_active %}open{% endif %}>
+    <summary>Version {{ v.version }}{% if v.is_active %} <span class="badge badge-ok">active</span>{% endif %}
+      <span class="small muted">— {{ v.created_at.strftime("%d/%m/%Y %H:%M") }}{% if v.created_by %}, {{ v.created_by }}{% endif %}{% if v.note %} — {{ v.note }}{% endif %}</span></summary>
+    <pre class="small">{{ v.instructions }}</pre>
+    {% if not v.is_active %}
+    <form method="post" action="/prompts/{{ pid }}/versions/{{ v.version }}/activate" class="inline">
+      <button type="submit" class="link">Activer cette version</button></form>
+    {% endif %}
+  </details>
+  {% endfor %}
+  <form method="post" action="/prompts/{{ pid }}/versions">
+    <textarea name="instructions" rows="6" required aria-label="Consignes de la nouvelle version">{{ versions[0].instructions }}</textarea>
+    <input name="note" placeholder="Ce qui change" aria-label="Note">
+    <button type="submit">Enregistrer une nouvelle version</button>
+  </form>
+</section>
+{% else %}
+<p class="empty">Aucun prompt pour l'instant.</p>
+{% endfor %}
+
+<h2>Nouveau prompt</h2>
+<form method="post" action="/prompts" class="capture">
+  <input name="name" placeholder="Nom (ex. Fiche master Shein)" required aria-label="Nom">
+  <textarea name="instructions" rows="8" required aria-label="Consignes"></textarea>
+  <input name="note" placeholder="Note (facultative)" aria-label="Note">
+  <button type="submit">Créer le prompt</button>
+</form>
+{% endblock %}

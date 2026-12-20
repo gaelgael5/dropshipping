@@ -9,6 +9,11 @@ from atelier.providers.base import ImageInput, ProviderClient
 from atelier.providers.errors import ErrorKind, ProviderError
 
 
+def _inline(img: ImageInput) -> dict[str, Any]:
+    return {"inline_data": {"mime_type": img.mime_type,
+                            "data": base64.b64encode(img.data).decode()}}  # fmt: skip
+
+
 class GeminiClient(ProviderClient):
     base_url = "https://generativelanguage.googleapis.com/v1beta"
 
@@ -32,20 +37,19 @@ class GeminiClient(ProviderClient):
             raise ProviderError("gemini", ErrorKind.CONTENT, str(blocked or "SAFETY"))
         return list((candidate.get("content") or {}).get("parts") or [])
 
-    async def generate_text(self, prompt: str, system: str | None = None) -> str:
+    async def generate_text(
+        self, prompt: str, system: str | None = None, images: list[ImageInput] | None = None
+    ) -> str:
         extra = {"systemInstruction": {"parts": [{"text": system}]}} if system else {}
-        parts = await self._generate(self.config.text_model, [{"text": prompt}], **extra)
+        inputs = [{"text": prompt}, *(_inline(img) for img in images or [])]
+        parts = await self._generate(self.config.text_model, inputs, **extra)
         text = "".join(p.get("text", "") for p in parts if isinstance(p, dict))
         if not text:
             raise ProviderError("gemini", ErrorKind.UNAVAILABLE, "réponse sans texte")
         return text
 
     async def edit_image(self, prompt: str, images: list[ImageInput]) -> bytes:
-        inputs: list[dict[str, Any]] = [{"text": prompt}] + [
-            {"inline_data": {"mime_type": img.mime_type,
-                             "data": base64.b64encode(img.data).decode()}}
-            for img in images
-        ]  # fmt: skip
+        inputs: list[dict[str, Any]] = [{"text": prompt}] + [_inline(img) for img in images]
         for part in await self._generate(self.config.image_model, inputs):
             blob = (
                 part.get("inlineData") or part.get("inline_data")

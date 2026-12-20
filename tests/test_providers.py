@@ -161,3 +161,31 @@ async def test_provider_message_echoing_key_fragment_is_redacted() -> None:
         await _openai(handler).check_model("m")
     assert KEY[:8] not in str(exc.value) and KEY[-4:] not in str(exc.value)
     assert "Incorrect API key provided" in str(exc.value)
+
+
+async def test_text_generation_carries_photos_to_both_providers() -> None:
+    seen: dict[str, object] = {}
+
+    def openai(request: httpx.Request) -> httpx.Response:
+        seen["openai"] = json.loads(request.content)["messages"][-1]["content"]
+        return httpx.Response(200, json={"choices": [{"message": {"content": "ok"},
+                                                      "finish_reason": "stop"}]})  # fmt: skip
+
+    def gemini(request: httpx.Request) -> httpx.Response:
+        seen["gemini"] = json.loads(request.content)["contents"][0]["parts"]
+        return httpx.Response(200, json={"candidates": [{"content": {"parts": [{"text": "ok"}]}}]})
+
+    photo = ImageInput(b"jpeg", "image/png")
+    await _openai(openai).generate_text("lis", "sys", [photo])
+    await _gemini(gemini).generate_text("lis", "sys", [photo])
+    content = seen["openai"]
+    assert isinstance(content, list) and content[0] == {"type": "text", "text": "lis"}
+    assert (
+        content[1]["image_url"]["url"]
+        == "data:image/png;base64," + base64.b64encode(b"jpeg").decode()
+    )
+    parts = seen["gemini"]
+    assert isinstance(parts, list) and parts[1]["inline_data"]["mime_type"] == "image/png"
+    # Sans photo, le message reste du texte simple (comportement inchangé).
+    await _openai(openai).generate_text("lis")
+    assert seen["openai"] == "lis"

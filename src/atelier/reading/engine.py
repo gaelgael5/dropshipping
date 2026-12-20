@@ -24,6 +24,9 @@ from atelier.reading.schema import ReadingConfig, Rule, SizesRule
 # Un motif s'applique au plus à ce nombre de caractères : borne le coût d'un motif
 # mal écrit sur un script de plusieurs Mo.
 MAX_MATCH_INPUT = 200_000
+# Texte source gardé pour l'IA : au-delà, il est tronqué (pas refusé) ; c'est une
+# matière première, pas une valeur affichée.
+MAX_SOURCE_TEXT = 20_000
 
 
 @dataclass
@@ -35,6 +38,7 @@ class ReadingResult:
     photo_positions: list[int] = field(default_factory=list)
     missing_fields: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    source_text: str | None = None
 
     def as_dict(self) -> dict[str, Any]:
         details = self.details
@@ -48,6 +52,7 @@ class ReadingResult:
                 "currency": details.currency, "shop_name": details.shop_name,
                 "site_item_id": details.site_item_id,
                 "sizes": [s.as_json() for s in details.sizes],
+                "source_text": self.source_text,
             },
             "photo_positions": self.photo_positions,
             "missing_fields": self.missing_fields,
@@ -235,12 +240,19 @@ def apply_config(
     if config.sizes is not None:
         result.raw["sizes"] = _sizes(page, config.sizes)
     result.photo_positions = _photos(page, config, url, images)
-    present = {k: v for k, v in result.raw.items() if v not in (None, [])}
+    source = result.raw.get("source_text")
+    result.source_text = source[:MAX_SOURCE_TEXT] if isinstance(source, str) else None
+    # Le texte source n'est pas un champ de capture : il n'entre pas dans la validation.
+    present = {k: v for k, v in result.raw.items() if v not in (None, []) and k != "source_text"}
     # Mêmes règles de validation que la capture enrichie (prix, devise, longueurs).
     result.details = parse_capture_details({"url": url, **present})
     expected = [*config.fields, *(["sizes"] if config.sizes else [])]
     ignored = {i.field for i in result.details.ignored}
-    result.missing_fields = [n for n in expected if n not in present or n in ignored]
+    result.missing_fields = [
+        n for n in expected
+        if (n == "source_text" and not result.source_text)
+        or (n != "source_text" and (n not in present or n in ignored))
+    ]  # fmt: skip
     if config.images is not None and not result.photo_positions:
         result.missing_fields.append("photos")
     return result

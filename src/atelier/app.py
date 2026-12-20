@@ -27,6 +27,7 @@ from atelier.web import (
     listings_page,
     pages,
     photos,
+    prompts_page,
     providers_page,
     pushed_pages_page,
     secrets_page,
@@ -67,6 +68,8 @@ def create_app(settings: Settings, pool: asyncpg.Pool) -> FastAPI:
     app.state.generation_wakeup = asyncio.Event()
     # Réveille le service d'analyse dès qu'une page poussée arrive.
     app.state.analysis_wakeup = asyncio.Event()
+    # Réveille la complétion par l'IA dès qu'une relance est demandée.
+    app.state.completion_wakeup = asyncio.Event()
     # Sans configuration, aucun client : la page de connexion répond « indisponible »
     # et tout reste fermé (le démarrage réel exige la configuration, voir __main__).
     app.state.oidc = _oidc_client(settings)
@@ -95,4 +98,5 @@ def create_app(settings: Settings, pool: asyncpg.Pool) -> FastAPI:
     app.include_router(extension_page.router)
     app.include_router(auth_routes.router)
     app.include_router(accounts_page.router)
+    app.include_router(prompts_page.router)
     return app

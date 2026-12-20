@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import sys
+from collections.abc import Awaitable, Callable
 
 import asyncpg
 import structlog
@@ -11,6 +12,7 @@ from fastapi import FastAPI
 
 from atelier.app import create_app
 from atelier.capturers.service import resolve_seed_owner_token
+from atelier.completion.worker import CompletionWorker
 from atelier.config import Settings, load_settings
 from atelier.db import db_open_pool
 from atelier.errors import StartupError
@@ -58,9 +60,14 @@ async def _serve(settings: Settings) -> None:
         await worker.recover()
         analysis = AnalysisWorker(pool, app.state.image_store, app.state.analysis_wakeup)
         await analysis.recover()
+        completion = CompletionWorker(
+            pool, app.state.image_store, _client_factory(app, pool), app.state.completion_wakeup
+        )
+        await completion.recover()
         tasks = [
             asyncio.create_task(worker.run_loops(), name="generation-worker"),
             asyncio.create_task(analysis.run_loops(), name="analysis-worker"),
+            asyncio.create_task(completion.run_loops(), name="completion-worker"),
         ]
         try:
             config = uvicorn.Config(app, host=settings.http_host, port=settings.http_port)
@@ -72,13 +79,21 @@ async def _serve(settings: Settings) -> None:
         await pool.close()
 
 
-def _generation_worker(app: FastAPI, pool: asyncpg.Pool) -> GenerationWorker:
-    cipher, store = app.state.secret_cipher, app.state.image_store
+def _client_factory(
+    app: FastAPI, pool: asyncpg.Pool
+) -> Callable[[ProviderSettings], Awaitable[ProviderClient]]:
+    cipher = app.state.secret_cipher
 
     async def client_for(settings: ProviderSettings) -> ProviderClient:
         return await resolve_client(pool, cipher, settings)
 
-    return GenerationWorker(pool, store, client_for, app.state.generation_wakeup)
+    return client_for
+
+
+def _generation_worker(app: FastAPI, pool: asyncpg.Pool) -> GenerationWorker:
+    return GenerationWorker(
+        pool, app.state.image_store, _client_factory(app, pool), app.state.generation_wakeup
+    )
 
 
 def main() -> int:
