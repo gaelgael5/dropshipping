@@ -24,6 +24,7 @@ h2 { font-size: 1.1rem; margin: 1.5rem 0 0.75rem; }
 .site-nav { display: flex; gap: 1rem; }
 .site-nav a { color: var(--muted); text-decoration: none; }
 .site-nav a:hover { color: var(--fg); }
+.site-logout { margin-left: auto; display: flex; gap: 0.5rem; align-items: baseline; }
 .content { padding: 1rem; max-width: 72rem; margin: 0 auto; }
 
 .capture { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; }

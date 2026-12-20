@@ -20,6 +20,7 @@ from atelier.mcp.tools import ToolContext
 from atelier.pages import analysis
 from atelier.pages.service import IncomingImage, resolve_store_pushed_page
 from atelier.reading.service import resolve_activate, resolve_submit_config
+from tests.conftest import gerant_cookies
 from tests.images_helpers import make_image_bytes
 
 HOST = "boutique.test"
@@ -209,7 +210,9 @@ async def client(tmp_path: Path, migrated_pool: asyncpg.Pool) -> AsyncIterator[h
     )
     app = create_app(settings, migrated_pool)
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
+        cookies=await gerant_cookies(migrated_pool),
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
     ) as c:
         yield c
 

@@ -16,6 +16,7 @@ from structlog.testing import capture_logs
 
 from atelier.app import create_app
 from atelier.config import Settings
+from tests.conftest import gerant_cookies
 
 REDIRECT = "https://claude.ai/api/mcp/auth_callback"
 VERIFIER = "v" * 20 + "erifier-0123456789-abcdefghijk"  # 50 caractères admis par RFC 7636
@@ -37,7 +38,9 @@ async def client(tmp_path: Path, migrated_pool: asyncpg.Pool) -> AsyncIterator[h
     )
     app = create_app(settings, migrated_pool)
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
+        cookies=await gerant_cookies(migrated_pool),
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
     ) as c:
         yield c
 

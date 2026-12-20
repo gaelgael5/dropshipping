@@ -12,6 +12,7 @@ from pydantic import SecretStr
 from atelier.app import create_app
 from atelier.config import Settings
 from tests.capturer_helpers import OWNER_CAPTURER_ID
+from tests.conftest import gerant_cookies
 
 INIT = {"jsonrpc": "2.0", "id": 1, "method": "initialize",
         "params": {"protocolVersion": "2025-06-18", "capabilities": {}}}  # fmt: skip
@@ -27,7 +28,9 @@ async def client(tmp_path: Path, migrated_pool: asyncpg.Pool) -> AsyncIterator[h
     )
     app = create_app(settings, migrated_pool)
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
+        cookies=await gerant_cookies(migrated_pool),
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
     ) as c:
         yield c
 

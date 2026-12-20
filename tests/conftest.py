@@ -53,3 +53,23 @@ async def migrated_pool(pool: asyncpg.Pool) -> AsyncIterator[asyncpg.Pool]:
     await pool.execute("DROP SCHEMA public CASCADE; CREATE SCHEMA public")
     await resolve_apply_migrations(pool, MIGRATIONS_DIR)
     yield pool
+
+
+async def gerant_cookies(pool: asyncpg.Pool, role: str = "gerant") -> dict[str, str]:
+    """Cookie d'une session ouverte pour un compte du rôle donné (sans fournisseur)."""
+    from atelier.auth.access import SESSION_COOKIE
+    from atelier.auth.accounts import db_create_session
+
+    capturer_id = None
+    if role == "freelance":
+        capturer_id = await pool.fetchval(
+            "INSERT INTO capturers (name) VALUES ('Freelance test') RETURNING id"
+        )
+    account_id = await pool.fetchval(
+        "INSERT INTO accounts (issuer, subject, email, email_verified, role, capturer_id)"
+        " VALUES ('https://idp.test', $1, $1, true, $2, $3) RETURNING id",
+        f"{role}-{uuid.uuid4().hex[:8]}", role, capturer_id,
+    )  # fmt: skip
+    async with pool.acquire() as conn:
+        token = await db_create_session(conn, account_id)
+    return {SESSION_COOKIE: token}

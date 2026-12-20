@@ -17,6 +17,7 @@ from atelier.listings import drafting, platforms
 from atelier.providers.base import ProviderClient
 from atelier.providers.errors import ErrorKind, ProviderError
 from atelier.providers.registry import ProviderSettings
+from tests.conftest import gerant_cookies
 
 TEMPLATE = "Présenter la matière, puis la coupe."
 VINTED = platforms.Platform("vinted", "Vinted", 40, 300)
@@ -205,7 +206,9 @@ async def client(tmp_path: Path, migrated_pool: asyncpg.Pool) -> AsyncIterator[h
     )
     app = create_app(settings, migrated_pool)
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
+        cookies=await gerant_cookies(migrated_pool),
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
     ) as c:
         yield c
 

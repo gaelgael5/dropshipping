@@ -39,6 +39,16 @@ class Settings(BaseSettings):
     # Adresse publique (sans / final) annoncée aux clients OAuth/MCP. Facultative :
     # sans elle, l'adresse de la requête est utilisée, ce qui suffit en accès direct.
     public_url: str | None = None
+    # Connexion à l'interface par le fournisseur d'identité de la maison (OIDC).
+    # Facultatives ICI pour que les tests construisent l'application sans fournisseur ;
+    # le démarrage réel les exige (require_oidc). Sans elles, l'interface reste fermée :
+    # jamais ouverte faute de configuration.
+    oidc_issuer: str | None = None
+    oidc_client_id: str | None = None
+    oidc_client_secret: SecretStr | None = None
+    # Email (vérifié chez le fournisseur) du gérant : seul ce compte devient gérant à sa
+    # première connexion ; tous les autres arrivent « en attente ».
+    admin_email: str | None = None
 
     @field_validator("secrets_key")
     @classmethod
@@ -56,6 +66,39 @@ class Settings(BaseSettings):
         if not _PUBLIC_URL_RE.fullmatch(value):
             raise ValueError("adresse http(s) sans / final, ni requête, ni fragment attendue")
         return value
+
+    @field_validator("oidc_issuer")
+    @classmethod
+    def _check_issuer(cls, value: str | None) -> str | None:
+        if not value:
+            return None
+        if not _PUBLIC_URL_RE.fullmatch(value) or not value.startswith("https://"):
+            raise ValueError("adresse https de l'émetteur, sans / final, attendue")
+        return value
+
+    @field_validator("oidc_client_id", "admin_email")
+    @classmethod
+    def _blank_is_none(cls, value: str | None) -> str | None:
+        return (value or "").strip() or None
+
+    def oidc_missing(self) -> list[str]:
+        """Variables de connexion manquantes (vide = connexion configurée)."""
+        values = {
+            "OIDC_ISSUER": self.oidc_issuer, "OIDC_CLIENT_ID": self.oidc_client_id,
+            "OIDC_CLIENT_SECRET": (
+                self.oidc_client_secret.get_secret_value() if self.oidc_client_secret else None
+            ),
+            "ADMIN_EMAIL": self.admin_email,
+        }  # fmt: skip
+        return [f"{ENV_PREFIX}{name}" for name, value in values.items() if not value]
+
+    def require_oidc(self) -> None:
+        # Au démarrage réel : un atelier exposé sur Internet ne s'ouvre jamais sans
+        # sa connexion. Mieux vaut un conteneur qui refuse de démarrer en nommant la
+        # variable qu'une interface ouverte à tous.
+        missing = self.oidc_missing()
+        if missing:
+            raise StartupError("Connexion non configurée — définir " + ", ".join(missing))
 
     def secrets_key_bytes(self) -> bytes:
         return bytes.fromhex(self.secrets_key.get_secret_value())

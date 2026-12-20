@@ -12,6 +12,7 @@ from atelier.app import create_app
 from atelier.capturers.service import resolve_seed_owner_token
 from atelier.config import Settings
 from atelier.web.pages import PAGE_SIZE
+from tests.conftest import gerant_cookies
 
 TOKEN = "jeton-de-capture-9Qx"
 
@@ -28,7 +29,9 @@ async def client(tmp_path: Path, migrated_pool: asyncpg.Pool) -> AsyncIterator[h
     await resolve_seed_owner_token(migrated_pool, TOKEN)
     app = create_app(settings, migrated_pool)
     transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+    async with httpx.AsyncClient(
+        cookies=await gerant_cookies(migrated_pool), transport=transport, base_url="http://test"
+    ) as c:
         yield c
 
 

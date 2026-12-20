@@ -13,6 +13,7 @@ from structlog.testing import capture_logs
 from atelier.app import create_app
 from atelier.config import Settings
 from atelier.vault import service as vault
+from tests.conftest import gerant_cookies
 
 KEY = "AIza-test-Qm81Zx"
 
@@ -29,7 +30,9 @@ async def app_client(
     )
     app = create_app(settings, migrated_pool)
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
+        cookies=await gerant_cookies(migrated_pool),
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
     ) as c:
         yield c
 

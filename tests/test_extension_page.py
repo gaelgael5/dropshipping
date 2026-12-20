@@ -14,6 +14,7 @@ from pydantic import SecretStr
 from atelier import extension_package
 from atelier.app import create_app
 from atelier.config import Settings
+from tests.conftest import gerant_cookies
 
 REPO_EXTENSION = Path(__file__).resolve().parents[1] / "extension"
 
@@ -27,7 +28,9 @@ async def client(tmp_path: Path, migrated_pool: asyncpg.Pool) -> AsyncIterator[h
     )
     app = create_app(settings, migrated_pool)
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://atelier.test"
+        cookies=await gerant_cookies(migrated_pool),
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://atelier.test",
     ) as c:
         yield c
 

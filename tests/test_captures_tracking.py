@@ -16,6 +16,7 @@ from atelier.capturers import tracking
 from atelier.capturers.service import db_disable_capturer, resolve_create_capturer
 from atelier.config import Settings
 from tests.capturer_helpers import OWNER_CAPTURER_ID
+from tests.conftest import gerant_cookies
 
 JAN = (date(2027, 1, 1), date(2027, 1, 31))
 
@@ -38,7 +39,9 @@ async def client(tmp_path: Path, migrated_pool: asyncpg.Pool) -> AsyncIterator[h
     )
     app = create_app(settings, migrated_pool)
     transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+    async with httpx.AsyncClient(
+        cookies=await gerant_cookies(migrated_pool), transport=transport, base_url="http://test"
+    ) as c:
         yield c
 
 

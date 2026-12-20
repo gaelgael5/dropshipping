@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Comptes — Atelier d'annonces{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Comptes</h1></div>
+<p class="muted small">Les personnes qui se sont connectées à l'atelier par le fournisseur d'identité.
+Un nouveau compte n'a accès à rien tant que vous ne l'avez pas accepté. Un freelance accepté ne voit que
+son espace : l'extension, son jeton et ses pages poussées.</p>
+{% if error %}<p class="msg msg-err" role="alert">{{ error[:1]|upper }}{{ error[1:] }}.</p>{% endif %}
+{% if accounts %}
+<div class="table-wrap">
+  <table class="queue-table">
+    <thead><tr><th>Nom</th><th>Email</th><th>Rôle</th><th>Capteur</th><th>Dernière connexion</th><th></th></tr></thead>
+    <tbody>
+    {% for a in accounts %}
+      <tr id="account-{{ a.id }}">
+        <td>{{ a.display_name or "—" }}</td>
+        <td class="small">{{ a.email or "—" }}{% if a.email and not a.email_verified %} <span class="badge badge-err">non vérifié</span>{% endif %}</td>
+        <td><span class="badge {{ 'badge-ok' if a.role in ('gerant', 'freelance') else ('badge-err' if a.role == 'refuse' else '') }}">{{ {"gerant": "gérant", "freelance": "freelance", "en_attente": "en attente", "refuse": "refusé"}[a.role] }}</span></td>
+        <td>{{ a.capturer_name or "—" }}</td>
+        <td class="small">{{ a.last_login_at.strftime("%d/%m/%Y %H:%M") if a.last_login_at else "—" }}</td>
+        <td class="row-actions">{% if a.role != "gerant" %}
+          {% if a.role != "freelance" %}
+          <form method="post" action="/comptes/{{ a.id }}/accepter">
+            <select name="capturer_id" aria-label="Capteur existant">
+              <option value="">— capteur existant —</option>
+              {% for c in free_capturers %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}
+            </select>
+            <input name="new_name" placeholder="ou nouveau capteur" aria-label="Nouveau capteur" size="14">
+            <button type="submit" class="link">Accepter comme freelance</button>
+          </form>
+          {% endif %}
+          {% if a.role != "refuse" %}
+          <form method="post" action="/comptes/{{ a.id }}/refuser"
+                onsubmit="return confirm('Retirer tout accès à ce compte ? Ses sessions sont coupées immédiatement.')">
+            <button type="submit" class="link-danger">{{ "Retirer l'accès" if a.role == "freelance" else "Refuser" }}</button>
+          </form>
+          {% endif %}
+        {% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="empty">Aucun compte pour l'instant.</p>
+{% endif %}
+{% endblock %}

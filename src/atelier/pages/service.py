@@ -209,8 +209,16 @@ async def db_get_page(conn: _Conn, page_id: int) -> PushedPage | None:
     return PushedPage(**dict(row)) if row else None
 
 
-async def db_list_pages(conn: _Conn, limit: int = 100) -> list[PushedPage]:
-    rows = await conn.fetch(f"{_SELECT} ORDER BY p.pushed_at DESC, p.id DESC LIMIT $1", limit)
+async def db_list_pages(
+    conn: _Conn, limit: int = 100, capturer_id: int | None = None
+) -> list[PushedPage]:
+    # capturer_id borne la liste aux pages d'un seul capteur : c'est l'espace d'un
+    # freelance, qui ne doit jamais voir celles des autres.
+    rows = await conn.fetch(
+        f"{_SELECT} WHERE ($2::bigint IS NULL OR p.capturer_id = $2)"
+        " ORDER BY p.pushed_at DESC, p.id DESC LIMIT $1",
+        limit, capturer_id,
+    )  # fmt: skip
     return [PushedPage(**dict(r)) for r in rows]
 
 

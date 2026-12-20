@@ -38,6 +38,7 @@ def _configure_logging() -> None:
 
 
 async def _serve(settings: Settings) -> None:
+    settings.require_oidc()
     await asyncio.to_thread(file_check_images_root_writable, settings.images_root)
     # Le secret n'est déballé qu'ici, au point où la connexion l'exige.
     pool = await db_open_pool(

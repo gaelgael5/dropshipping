@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Mon espace — Atelier d'annonces{% endblock %}
+{% block content %}
+<div class="page-head"><h1>Mon espace{% if capturer %} — {{ capturer.name }}{% endif %}</h1></div>
+
+<h2>Mon jeton</h2>
+{% if token %}
+<p class="msg msg-ok" role="status"><strong>Copiez ce jeton maintenant : il ne sera plus jamais affiché.</strong>
+L'ancien jeton ne fonctionne plus.</p>
+<input id="my-token" class="code-big" readonly value="{{ token }}" onclick="this.select()">
+{% endif %}
+<p class="small muted">Le jeton se colle dans les options de l'extension, avec l'adresse <code>{{ address }}</code>.
+{% if capturer and capturer.token_prefix %}Jeton actuel : <code class="small">{{ capturer.token_prefix }}…</code>{% endif %}</p>
+{% if capturer and not capturer.disabled_at %}
+<form method="post" action="/moi/jeton"
+      onsubmit="return confirm('Créer un nouveau jeton ? L\'ancien cessera aussitôt de fonctionner.')">
+  <button type="submit">{{ "Renouveler mon jeton" if capturer.has_token else "Créer mon jeton" }}</button>
+</form>
+{% else %}
+<p class="msg msg-err">Votre capteur est désactivé : contactez Gael.</p>
+{% endif %}
+<p class="small"><a href="/extension">Installer l'extension</a></p>
+
+<h2>Mes pages poussées</h2>
+{% if pages %}
+<div class="table-wrap">
+  <table class="queue-table">
+    <thead><tr><th>Reçue le</th><th>Site</th><th>Page</th><th class="num">Images</th><th>Analyse</th></tr></thead>
+    <tbody>
+    {% for p in pages %}
+      <tr><td class="small">{{ p.pushed_at.astimezone(tz).strftime("%d/%m/%Y %H:%M") }}</td><td>{{ p.host }}</td>
+          <td>{{ p.title or p.url }}</td><td class="num">{{ p.image_count }}</td>
+          <td><span class="badge {{ 'badge-ok' if p.analysis_status == 'annonce_creee' else '' }}">{{ labels[p.analysis_status] }}</span></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="empty">Aucune page poussée pour l'instant.</p>
+{% endif %}
+{% endblock %}

@@ -13,6 +13,7 @@ dependencies = [
     "pillow>=13.0.0",
     "pydantic>=2.9",
     "pydantic-settings>=2.6",
+    "pyjwt[crypto]>=2.10",
     "python-multipart>=0.0.34",
     "structlog>=24.4",
     "uvicorn[standard]>=0.32",

@@ -8,11 +8,15 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from atelier.api import capture, health, mcp_route, oauth_routes, pages_api, photos_api
+from atelier.auth import routes as auth_routes
+from atelier.auth.access import AccessMiddleware
+from atelier.auth.oidc import OidcClient
 from atelier.config import Settings
 from atelier.form_encoding import Utf8FormBodyMiddleware
 from atelier.images.store import ImageStore
 from atelier.vault.cipher import SecretCipher
 from atelier.web import (
+    accounts_page,
     candidate_page,
     capturers_page,
     captures_page,
@@ -32,6 +36,17 @@ from atelier.web import (
 _PACKAGE_DIR = Path(__file__).parent
 
 
+def _oidc_client(settings: Settings) -> OidcClient | None:
+    issuer, client_id, secret = (
+        settings.oidc_issuer,
+        settings.oidc_client_id,
+        settings.oidc_client_secret,
+    )
+    if settings.oidc_missing() or not (issuer and client_id and secret):
+        return None
+    return OidcClient(issuer, client_id, secret)
+
+
 def create_app(settings: Settings, pool: asyncpg.Pool) -> FastAPI:
     """Assemble l'application à partir de ressources déjà ouvertes.
 
@@ -41,6 +56,9 @@ def create_app(settings: Settings, pool: asyncpg.Pool) -> FastAPI:
     """
     app = FastAPI(title="Atelier d'annonces candidates")
     app.add_middleware(Utf8FormBodyMiddleware)
+    # Ajouté en dernier = exécuté en premier : aucune route, aucun autre filtre ne
+    # voit une requête que le contrôle d'accès n'a pas laissée passer.
+    app.add_middleware(AccessMiddleware)
     app.state.settings = settings
     app.state.pool = pool
     app.state.image_store = ImageStore(settings.images_root)
@@ -49,6 +67,9 @@ def create_app(settings: Settings, pool: asyncpg.Pool) -> FastAPI:
     app.state.generation_wakeup = asyncio.Event()
     # Réveille le service d'analyse dès qu'une page poussée arrive.
     app.state.analysis_wakeup = asyncio.Event()
+    # Sans configuration, aucun client : la page de connexion répond « indisponible »
+    # et tout reste fermé (le démarrage réel exige la configuration, voir __main__).
+    app.state.oidc = _oidc_client(settings)
     app.mount("/static", StaticFiles(directory=_PACKAGE_DIR / "static"), name="static")
     # Une surface = un routeur : pages HTML, API HTTP, et plus tard outils MCP,
     # pour qu'elles évoluent (auth, préfixe, format d'erreur) indépendamment.
@@ -72,4 +93,6 @@ def create_app(settings: Settings, pool: asyncpg.Pool) -> FastAPI:
     app.include_router(pages_api.router)
     app.include_router(pushed_pages_page.router)
     app.include_router(extension_page.router)
+    app.include_router(auth_routes.router)
+    app.include_router(accounts_page.router)
     return app

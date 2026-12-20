@@ -19,6 +19,11 @@ def _env(monkeypatch: pytest.MonkeyPatch, **values: str) -> None:
         monkeypatch.delenv(f"ATELIER_{key}", raising=False)
     # Clef maîtresse valide par défaut : ces tests portent sur les autres variables.
     monkeypatch.setenv("ATELIER_SECRETS_KEY", "cd" * 32)
+    # Connexion configurée par défaut : son absence a son propre test (test_auth).
+    monkeypatch.setenv("ATELIER_OIDC_ISSUER", "https://idp.test/realms/maison")
+    monkeypatch.setenv("ATELIER_OIDC_CLIENT_ID", "atelier")
+    monkeypatch.setenv("ATELIER_OIDC_CLIENT_SECRET", "secret")
+    monkeypatch.setenv("ATELIER_ADMIN_EMAIL", "gerant@exemple.test")
     for key, value in values.items():
         monkeypatch.setenv(f"ATELIER_{key}", value)
 

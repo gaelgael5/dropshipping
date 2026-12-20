@@ -12,6 +12,7 @@ from atelier.app import create_app
 from atelier.candidates.capture import resolve_capture_url
 from atelier.config import Settings
 from tests.capturer_helpers import OWNER_CAPTURER_ID
+from tests.conftest import gerant_cookies
 
 
 @pytest.fixture
@@ -24,7 +25,9 @@ async def client(tmp_path: Path, migrated_pool: asyncpg.Pool) -> AsyncIterator[h
     )
     app = create_app(settings, migrated_pool)
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
+        cookies=await gerant_cookies(migrated_pool),
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
     ) as c:
         yield c
 
@@ -44,8 +47,10 @@ async def test_fiche_page_shows_fields_links_and_photos(
     assert f'hx-post="/candidates/{cid}/fields/title"' in page.text
     assert "Temu" in page.text
     assert 'id="candidate-photos"' in page.text
-    # Pas de formulaire unique : chaque champ s'enregistre seul.
-    assert "<form" not in page.text.split('id="candidate-links"')[0]
+    # Pas de formulaire unique : chaque champ s'enregistre seul (l'en-tête, avec son
+    # bouton de déconnexion, n'est pas la fiche).
+    fiche = page.text.split("<main")[1]
+    assert "<form" not in fiche.split('id="candidate-links"')[0]
 
 
 async def test_save_field_returns_stored_value(

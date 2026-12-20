@@ -16,6 +16,7 @@ from atelier.candidates import capture as capture_service
 from atelier.candidates.capture_payload import CAPTURE_FIELDS
 from atelier.capturers.service import resolve_create_capturer, resolve_seed_owner_token
 from atelier.config import Settings
+from tests.conftest import gerant_cookies
 from tests.images_helpers import make_image_bytes
 
 TOKEN = "jeton-de-capture-enrichie-4Rt"
@@ -32,7 +33,9 @@ async def client(tmp_path: Path, migrated_pool: asyncpg.Pool) -> AsyncIterator[h
     await resolve_seed_owner_token(migrated_pool, TOKEN)
     app = create_app(settings, migrated_pool)
     transport = httpx.ASGITransport(app=app)
-    async with httpx.AsyncClient(transport=transport, base_url="http://test") as c:
+    async with httpx.AsyncClient(
+        cookies=await gerant_cookies(migrated_pool), transport=transport, base_url="http://test"
+    ) as c:
         yield c
 
 

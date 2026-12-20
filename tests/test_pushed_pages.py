@@ -16,6 +16,7 @@ from atelier.capturers.service import resolve_create_capturer
 from atelier.config import Settings
 from atelier.pages import service
 from atelier.web.pushed_pages_page import rewrite_images
+from tests.conftest import gerant_cookies
 from tests.images_helpers import make_image_bytes
 
 URL = "https://boutique.test/robe-p-1.html"
@@ -46,7 +47,9 @@ async def client(tmp_path: Path, migrated_pool: asyncpg.Pool) -> AsyncIterator[h
     )
     app = create_app(settings, migrated_pool)
     async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://test"
+        cookies=await gerant_cookies(migrated_pool),
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
     ) as c:
         yield c
 

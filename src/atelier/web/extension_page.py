@@ -1,7 +1,7 @@
 """Page « Extension » : télécharger le paquet, et la procédure à transmettre au freelance.
 
-Ouverte par Gael seulement (décision du 19 décembre 2026) : elle reste derrière l'accès
-privé de l'atelier, il remet ensuite le fichier et la procédure aux freelances.
+Ouverte au gérant et aux freelances connectés (décision du 20 décembre 2026) : un
+freelance y installe l'extension, puis crée son jeton depuis « Mon espace ».
 """
 
 from __future__ import annotations

@@ -10,6 +10,7 @@ from pydantic import SecretStr
 
 from atelier.app import create_app
 from atelier.config import Settings
+from tests.conftest import gerant_cookies
 
 
 @pytest.fixture
@@ -27,9 +28,13 @@ class _UnreachablePool:
         raise ConnectionRefusedError("base arrêtée")
 
 
-def _client(settings: Settings, pool: Any) -> httpx.AsyncClient:
+def _client(
+    settings: Settings, pool: Any, cookies: dict[str, str] | None = None
+) -> httpx.AsyncClient:
     app = create_app(settings, pool)
-    return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test")
+    return httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test", cookies=cookies
+    )
 
 
 async def test_health_reachable_database_returns_200(
@@ -51,7 +56,7 @@ async def test_health_unreachable_database_returns_503(settings: Settings) -> No
 async def test_home_page_uses_layout_with_local_htmx(
     settings: Settings, migrated_pool: asyncpg.Pool
 ) -> None:
-    async with _client(settings, migrated_pool) as client:
+    async with _client(settings, migrated_pool, await gerant_cookies(migrated_pool)) as client:
         page = await client.get("/")
         script = await client.get("/static/htmx.min.js")
     assert page.status_code == 200
