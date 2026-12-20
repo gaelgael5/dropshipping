@@ -49,10 +49,15 @@ class GeminiClient(ProviderClient):
         return text
 
     async def edit_image(self, prompt: str, images: list[ImageInput]) -> bytes:
+        return await self._image([{"text": prompt}] + [_inline(img) for img in images])
+
+    async def generate_image(self, prompt: str) -> bytes:
+        return await self._image([{"text": prompt}])
+
+    async def _image(self, inputs: list[dict[str, Any]]) -> bytes:
         model = self.config.image_model
         if not model:
             raise ProviderError("gemini", ErrorKind.REQUEST, "aucun modèle image réglé")
-        inputs: list[dict[str, Any]] = [{"text": prompt}] + [_inline(img) for img in images]
         for part in await self._generate(model, inputs):
             blob = (
                 part.get("inlineData") or part.get("inline_data")

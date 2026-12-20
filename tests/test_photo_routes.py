@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from collections.abc import AsyncIterator
 from pathlib import Path
 
@@ -123,7 +124,7 @@ async def test_candidate_photos_fragment_lists_photos(
 
 async def test_references_upload_list_and_default(client: httpx.AsyncClient) -> None:
     empty = await client.get("/references")
-    assert "Aucune photo de référence" in empty.text
+    assert "Aucun mannequin" in empty.text
     first = await client.post(
         "/references", data={"label": "Face"}, files=_upload(make_image_bytes())
     )
@@ -131,7 +132,7 @@ async def test_references_upload_list_and_default(client: httpx.AsyncClient) -> 
     await client.post("/references", data={"label": "Profil"}, files=_upload(make_image_bytes()))
     page = await client.get("/references")
     assert page.text.count("Par défaut</span>") == 1
-    ref_id = page.text.split('action="/references/')[1].split("/")[0]
+    ref_id = re.findall(r'action="/references/(\d+)/default"', page.text)[0]
     switched = await client.post(f"/references/{ref_id}/default")
     assert switched.status_code == 303
     assert (await client.post("/references/999999/default")).status_code == 404

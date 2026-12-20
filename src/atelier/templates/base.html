@@ -16,7 +16,7 @@
        refuse, pas l'absence d'un lien. #}
     {% set account = request.state.account if request.state.account is defined else none %}
     {% if account and account.role == "gerant" %}
-    <nav class="site-nav"><a href="/">Candidates</a><a href="/categories">Catégories</a><a href="/references">Références</a><a href="/rules">Règles</a><a href="/platforms">Plateformes</a><a href="/pages">Travaux</a><a href="/captures">Captures</a><a href="/capturers">Capteurs</a><a href="/extension">Extension</a><a href="/secrets">Secrets</a><a href="/connectors">Connecteurs</a><a href="/providers">Fournisseurs</a><a href="/prompts">Prompts</a><a href="/comptes">Comptes</a></nav>
+    <nav class="site-nav"><a href="/">Candidates</a><a href="/categories">Catégories</a><a href="/references">Mannequins</a><a href="/rules">Règles</a><a href="/platforms">Plateformes</a><a href="/pages">Travaux</a><a href="/captures">Captures</a><a href="/capturers">Capteurs</a><a href="/extension">Extension</a><a href="/secrets">Secrets</a><a href="/connectors">Connecteurs</a><a href="/providers">Fournisseurs</a><a href="/prompts">Prompts</a><a href="/comptes">Comptes</a></nav>
     {% elif account and account.role == "freelance" %}
     <nav class="site-nav"><a href="/moi">Mon espace</a><a href="/extension">Extension</a></nav>
     {% endif %}

@@ -26,6 +26,7 @@ from atelier.generation.service import (
     resolve_request_generation_once,
 )
 from atelier.mcp.category_tools import CATEGORY_TOOLS
+from atelier.mcp.mannequin_tools import MANNEQUIN_TOOLS
 from atelier.mcp.page_tools import PAGE_TOOLS
 from atelier.mcp.prompt_tools import PROMPT_TOOLS
 from atelier.mcp.reading_tools import READING_TOOLS, RELAUNCH_TOOL
@@ -230,4 +231,5 @@ ALL_TOOLS: dict[str, Tool] = {
     **{t.name: t for t in CATEGORY_TOOLS},
     **{t.name: t for t in SETTINGS_TOOLS},
     **{t.name: t for t in PROMPT_TOOLS},
+    **{t.name: t for t in MANNEQUIN_TOOLS},
 }

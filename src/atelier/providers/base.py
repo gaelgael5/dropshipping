@@ -76,3 +76,7 @@ class ProviderClient:
 
     async def edit_image(self, prompt: str, images: list[ImageInput]) -> bytes:
         raise NotImplementedError
+
+    async def generate_image(self, prompt: str) -> bytes:
+        """Image créée à partir d'un texte seul (mannequins virtuels)."""
+        raise NotImplementedError

@@ -59,3 +59,15 @@ class OpenAIClient(ProviderClient):
         if not isinstance(b64, str):
             raise ProviderError("openai", ErrorKind.UNAVAILABLE, "réponse sans image")
         return base64.b64decode(b64)
+
+    async def generate_image(self, prompt: str) -> bytes:
+        # Format portrait : un mannequin se photographie en pied.
+        data = await self._request(
+            "POST", "/images/generations",
+            json={"model": self.config.image_model, "prompt": prompt, "n": 1,
+                  "size": "1024x1536"},
+        )  # fmt: skip
+        b64 = ((data.get("data") or [{}])[0]).get("b64_json")
+        if not isinstance(b64, str):
+            raise ProviderError("openai", ErrorKind.UNAVAILABLE, "réponse sans image")
+        return base64.b64decode(b64)

@@ -6,6 +6,7 @@ from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 
 from atelier.images import repository as repo
+from atelier.images.mannequins import MannequinError, resolve_create_mannequin
 from atelier.images.normalize import MAX_UPLOAD_BYTES, InvalidImageError
 from atelier.images.photos import (
     CandidateNotFoundError,
@@ -14,6 +15,8 @@ from atelier.images.photos import (
     resolve_delete_candidate_photo,
 )
 from atelier.images.store import ImageStore, UnsafePathError
+from atelier.providers.base import ProviderClient
+from atelier.providers.registry import ProviderSettings, resolve_client
 from atelier.web.templating import templates
 
 router = APIRouter(tags=["photos"], default_response_class=HTMLResponse)
@@ -145,6 +148,23 @@ async def upload_reference(
             request.app.state.pool, _store(request), label, await _read_capped(file)
         )
     except InvalidImageError as exc:
+        return await _references_page(request, error=str(exc), status_code=422)
+    return RedirectResponse("/references", status_code=303)
+
+
+@router.post("/references/mannequin", response_model=None)
+async def create_mannequin(
+    request: Request, label: Annotated[str, Form()] = "",
+    description: Annotated[str, Form()] = "",
+) -> Response:  # fmt: skip
+    pool, cipher = request.app.state.pool, request.app.state.secret_cipher
+
+    async def client_for(settings: ProviderSettings) -> ProviderClient:
+        return await resolve_client(pool, cipher, settings)
+
+    try:
+        await resolve_create_mannequin(pool, _store(request), client_for, label, description)
+    except (MannequinError, InvalidImageError) as exc:
         return await _references_page(request, error=str(exc), status_code=422)
     return RedirectResponse("/references", status_code=303)
 

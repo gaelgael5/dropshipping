@@ -106,7 +106,7 @@ async def resolve_request_generation_once(
             "SELECT 1 FROM reference_photos WHERE id = $1", reference_id
         ):
             raise GenerationRequestError(
-                "aucune photo de référence : déposez-en une (page Références)"
+                "aucun mannequin de référence : créez-en un (page Mannequins)"
             )
         if not clean_prompt:
             raise GenerationRequestError(

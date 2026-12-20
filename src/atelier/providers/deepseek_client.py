@@ -26,3 +26,6 @@ class DeepSeekClient(OpenAIClient):
 
     async def edit_image(self, prompt: str, images: list[ImageInput]) -> bytes:
         raise ProviderError(self.config.name, ErrorKind.REQUEST, "DeepSeek ne génère pas d'images")
+
+    async def generate_image(self, prompt: str) -> bytes:
+        raise ProviderError(self.config.name, ErrorKind.REQUEST, "DeepSeek ne génère pas d'images")
