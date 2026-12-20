@@ -16,6 +16,9 @@
   background: var(--bg);
 }
 body { margin: 0; }
+/* « hidden » doit toujours masquer : sans cette règle, un « display: flex » de la page
+   l'emporte sur l'attribut (formulaire de clef du bouton + toujours visible). */
+[hidden] { display: none !important; }
 h1 { font-size: 1.25rem; margin: 0 0 0.75rem; }
 h2 { font-size: 1.1rem; margin: 1.5rem 0 0.75rem; }
 .site-header { padding: 0.75rem 1rem; border-bottom: 1px solid var(--line); background: var(--card); }
