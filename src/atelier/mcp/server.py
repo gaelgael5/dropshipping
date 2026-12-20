@@ -25,11 +25,17 @@ INSTRUCTIONS = (
     " en annonces. Lire avec list_candidates / get_candidate ; créer avec"
     " create_candidate_from_url ; compléter un champ à la fois avec update_candidate_field"
     " ou update_purchase_link_field ; photo portée avec start_photo_generation puis"
-    " get_generation_status ; vérifier avec validate_candidate. Aucun outil ne publie ni"
-    " ne supprime, et aucun ne transporte d'image. Pages poussées par l'extension :"
-    " list_pushed_pages puis get_pushed_page (par tranches). Paramétrage de lecture d'un"
-    " site : submit_reading_config, test_reading_config, activate_reading_config,"
-    " list_reading_configs, get_reading_config."
+    " get_generation_status ; vérifier avec validate_candidate. Aucun outil ne publie, et"
+    " aucun ne transporte d'image. Pages poussées par l'extension : list_pushed_pages puis"
+    " get_pushed_page (par tranches). Paramétrage de lecture d'un site :"
+    " submit_reading_config, test_reading_config, activate_reading_config,"
+    " list_reading_configs, get_reading_config, puis relaunch_page_analysis. Référentiel :"
+    " catégories (list_categories, create_category, update_category_field, move_category,"
+    " correspondances vers les plateformes), règles de validation (list_validation_rules,"
+    " create/update_validation_rule, set_validation_rule_enabled) et plateformes"
+    " (list_platforms, create_platform, update_platform_field). Seules trois suppressions"
+    " existent, avec garde-fous : delete_category (catégorie vide), delete_platform"
+    " (plateforme inutilisée), remove_category_platform_mapping."
 )
 
 
