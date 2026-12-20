@@ -1,0 +1,33 @@
+{# Liste des clefs du coffre, et création d'une clef SANS quitter la fenêtre du
+   fournisseur (demande de Gael du 20 décembre 2026). Les champs de création portent
+   form="p-secret-detached" (formulaire inexistant) : ils ne partent JAMAIS avec
+   l'enregistrement du fournisseur, seulement avec le bouton « Enregistrer la clef »
+   (hx-include). La valeur de la clef ne transite ainsi que par sa propre requête. #}
+<div id="p-ref-wrap">
+  <div class="select-plus">
+    <select id="p-ref" name="secret_ref" required>
+      <option value="">— Choisir un secret —</option>
+      {% if cur_ref and cur_ref not in refs %}<option value="{{ cur_ref }}" selected>{{ cur_ref }} (absente du coffre)</option>{% endif %}
+      {% for ref in refs %}<option value="{{ ref }}"{% if ref == cur_ref %} selected{% endif %}>{{ ref }}</option>{% endfor %}
+    </select>
+    <button type="button" class="secondary" title="Nouvelle clef" aria-label="Créer une nouvelle clef"
+            onclick="const b = document.getElementById('p-secret-new'); b.hidden = !b.hidden;">+</button>
+  </div>
+  <div id="p-secret-new" class="inline-box" {% if not secret_open %}hidden{% endif %}>
+    {% if secret_error %}<p class="msg msg-error" role="alert">{{ secret_error }}</p>{% endif %}
+    <label for="s-cat">Catégorie</label>
+    <select id="s-cat" name="s_category" form="p-secret-detached">
+      {% for c in secret_categories %}<option value="{{ c.id }}"{% if secret_values.get('s_category') == c.id|string %} selected{% endif %}>{{ c.label }} ({{ c.slug }})</option>{% endfor %}
+      <option value="new"{% if not secret_categories or secret_values.get('s_category') == 'new' %} selected{% endif %}>+ nouvelle catégorie…</option>
+    </select>
+    <input name="s_new_category" form="p-secret-detached" maxlength="40" placeholder="nouvelle catégorie (ex. ia)"
+           value="{{ secret_values.get('s_new_category', '') }}" aria-label="Identifiant de la nouvelle catégorie">
+    <label for="s-name">Nom de la clef</label>
+    <input id="s-name" name="s_name" form="p-secret-detached" maxlength="64" placeholder="deepseek"
+           value="{{ secret_values.get('s_name', '') }}">
+    <label for="s-value">Valeur</label>
+    <input id="s-value" name="s_value" form="p-secret-detached" type="password" autocomplete="off">
+    <button type="button" hx-post="/providers/secret" hx-include="#p-secret-new"
+            hx-target="#p-ref-wrap" hx-swap="outerHTML">Enregistrer la clef</button>
+  </div>
+</div>

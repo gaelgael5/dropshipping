@@ -19,11 +19,60 @@ from atelier.web.templating import templates
 router = APIRouter(tags=["providers"], default_response_class=HTMLResponse)
 
 FormStr = Annotated[str, Form()]
+# Réponse qui suit la saisie d'une clef : aucun cache ne doit la garder.
+_NO_STORE = {"Cache-Control": "no-store"}
 
 
 async def _secret_refs(request: Request) -> list[str]:
     async with request.app.state.pool.acquire() as conn:
         return [s.ref for s in await vault.db_list_secrets(conn)]
+
+
+async def _secret_categories(request: Request) -> list[vault.CategoryInfo]:
+    async with request.app.state.pool.acquire() as conn:
+        return await vault.db_list_categories(conn)
+
+
+async def _ref_block(
+    request: Request, cur_ref: str = "", error: str | None = None,
+    values: dict[str, str] | None = None,
+) -> HTMLResponse:  # fmt: skip
+    context = {
+        "refs": await _secret_refs(request), "cur_ref": cur_ref,
+        "secret_categories": await _secret_categories(request),
+        "secret_open": error is not None, "secret_error": error,
+        # La valeur de la clef n'est JAMAIS renvoyée dans la page, même en erreur.
+        "secret_values": {k: v for k, v in (values or {}).items() if k != "s_value"},
+    }  # fmt: skip
+    return templates.TemplateResponse(request, "_provider_ref.html", context, headers=_NO_STORE)
+
+
+@router.post("/providers/secret")
+async def add_secret_from_provider_form(
+    request: Request, s_category: FormStr = "", s_new_category: FormStr = "",
+    s_name: FormStr = "", s_value: FormStr = "",
+) -> HTMLResponse:  # fmt: skip
+    """Crée une clef dans le coffre depuis la fenêtre du fournisseur, et la sélectionne."""
+    pool, cipher = request.app.state.pool, request.app.state.secret_cipher
+    values = {"s_category": s_category, "s_new_category": s_new_category, "s_name": s_name}
+    try:
+        if s_category == "new" or not s_category:
+            slug = s_new_category.strip()
+            # Catégorie déjà présente sous ce nom : on la réutilise plutôt que de refuser.
+            existing = await pool.fetchval("SELECT id FROM secret_categories WHERE slug = $1", slug)
+            category_id = existing or await vault.resolve_create_category(pool, slug, slug)
+        elif s_category.isdigit():
+            category_id = int(s_category)
+        else:
+            raise vault.VaultError("catégorie invalide")
+        await vault.resolve_add_secret(pool, cipher, category_id, s_name, s_value)
+    except vault.VaultError as exc:
+        return await _ref_block(request, error=_sentence(exc), values=values)
+    except vault.VaultNotFoundError:
+        return await _ref_block(request, error="Catégorie introuvable.", values=values)
+    async with pool.acquire() as conn:
+        slug = await conn.fetchval("SELECT slug FROM secret_categories WHERE id = $1", category_id)
+    return await _ref_block(request, cur_ref=f"{slug}/{s_name.strip()}")
 
 
 async def _get_or_404(request: Request, name: str) -> registry.ProviderSettings:
@@ -42,6 +91,8 @@ async def _form(
         "provider": provider, "error": error, "values": values or {},
         "kinds": registry.KINDS, "defaults": registry.DEFAULT_MODELS,
         "key_pages": registry.KEY_PAGES, "refs": await _secret_refs(request),
+        "secret_categories": await _secret_categories(request), "secret_values": {},
+        "secret_open": False, "secret_error": None,
     }  # fmt: skip
     # 200 même en erreur : HTMX n'insère pas une 4xx, la fenêtre doit garder son message.
     return templates.TemplateResponse(request, "_provider_form.html", context)

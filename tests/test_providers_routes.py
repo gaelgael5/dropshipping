@@ -181,3 +181,50 @@ async def test_second_openai_config_uses_openai_client(
     reply = await app_client.post("/providers/openai_bis/check")
     assert hosts == ["api.openai.com"] and "authentification" in reply.text
     assert KEY not in reply.text
+
+
+async def test_secret_created_from_provider_popup_is_selected_without_leaving_it(
+    app_client: httpx.AsyncClient, migrated_pool: asyncpg.Pool
+) -> None:
+    form = (await app_client.get("/providers/new")).text
+    assert 'aria-label="Créer une nouvelle clef"' in form and 'id="p-secret-new"' in form
+    # Les champs de la clef ne partent jamais avec l'enregistrement du fournisseur.
+    assert 'name="s_value" form="p-secret-detached"' in form
+    secret = "sk-ds-Zq81xx"
+    created = await app_client.post("/providers/secret", data={
+        "s_category": "new", "s_new_category": "ia", "s_name": "deepseek", "s_value": secret,
+    })  # fmt: skip
+    assert created.status_code == 200 and created.headers["cache-control"] == "no-store"
+    assert '<option value="ia/deepseek" selected>' in created.text
+    assert (
+        secret not in created.text and "hidden" in created.text.split('id="p-secret-new"')[1][:80]
+    )
+    stored = await migrated_pool.fetchval("SELECT ciphertext FROM secrets WHERE name = 'deepseek'")
+    assert stored is not None and secret.encode() not in bytes(stored)
+    category = await migrated_pool.fetchval("SELECT id FROM secret_categories WHERE slug = 'ia'")
+    second = await app_client.post("/providers/secret", data={
+        "s_category": str(category), "s_name": "openai", "s_value": "sk-o",
+    })  # fmt: skip
+    assert '<option value="ia/openai" selected>' in second.text
+
+
+@pytest.mark.parametrize(
+    ("data", "why"),
+    [
+        ({"s_category": "new", "s_new_category": "ia", "s_name": "Pas Bon", "s_value": "x"},
+         "nom du secret"),
+        ({"s_category": "new", "s_new_category": "ia", "s_name": "k", "s_value": ""}, "vide"),
+        ({"s_category": "new", "s_new_category": "", "s_name": "k", "s_value": "x"}, "catégorie"),
+        ({"s_category": "999", "s_name": "k", "s_value": "x"}, "introuvable"),
+        ({"s_category": "abc", "s_name": "k", "s_value": "x"}, "invalide"),
+    ],
+)  # fmt: skip
+async def test_secret_popup_errors_stay_open_and_never_echo_the_value(
+    app_client: httpx.AsyncClient, data: dict[str, str], why: str
+) -> None:
+    data = {**data, "s_value": data["s_value"] and "sk-secret-77"}
+    reply = await app_client.post("/providers/secret", data=data)
+    assert reply.status_code == 200 and 'role="alert"' in reply.text
+    assert why in reply.text.lower() or why in reply.text
+    assert "sk-secret-77" not in reply.text
+    assert "hidden" not in reply.text.split('id="p-secret-new"')[1][:60]
