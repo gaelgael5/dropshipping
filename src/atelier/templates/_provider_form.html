@@ -22,11 +22,11 @@
     <a id="p-keypage" href="{{ key_pages.get(cur_kind, '') }}" target="_blank" rel="noopener noreferrer">{{ key_pages.get(cur_kind, '') }}</a>,
     puis à enregistrer sur la page <a href="/secrets">Secrets</a>.</p>
   <label for="p-label">Libellé</label>
-  <input id="p-label" name="label" required maxlength="100" value="{{ val('label') }}" placeholder="OpenAI — compte principal">
+  <input id="p-label" name="label" required maxlength="100" value="{{ val('label') }}" placeholder="DeepSeek">
   {% if not editing %}
   <label for="p-name">Identifiant</label>
-  <input id="p-name" name="name" required maxlength="40" pattern="[a-z][a-z0-9_]*" value="{{ val('name') }}" placeholder="openai_principal">
-  <p class="hint">Minuscules, chiffres et _ . Il désigne la configuration dans le code et ne change plus.</p>
+  <input id="p-name" name="name" required maxlength="40" pattern="[a-z][a-z0-9_]*" value="{{ val('name') }}" placeholder="deepseek" data-slug-source="p-label">
+  <p class="hint">Rempli d'après le libellé (modifiable). Minuscules, chiffres et _ ; il désigne la configuration et ne change plus.</p>
   {% endif %}
   <label for="p-ref">Clef (dans le coffre)</label>
   {% with kind = cur_kind %}{% include "_provider_ref.html" %}{% endwith %}
