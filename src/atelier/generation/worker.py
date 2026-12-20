@@ -105,7 +105,9 @@ async def _generate(
         except InvalidImageError as exc:
             tries.append({"provider": settings.name, "kind": "image_illisible", "detail": str(exc)})
             continue
-        tries.append({"provider": settings.name, "kind": "ok", "detail": settings.image_model})
+        tries.append(
+            {"provider": settings.name, "kind": "ok", "detail": settings.image_model or ""}
+        )
         return image, settings, tries
     reason = " ; ".join(f"{t['provider']} : {t['kind']} — {t['detail']}" for t in tries)
     raise _JobFailed(f"aucun fournisseur n'a produit l'image ({reason})", tries)
@@ -162,7 +164,7 @@ async def _store_result(
                 image.width,
                 image.height,
                 settings.name,
-                settings.image_model,
+                settings.image_model or "",
                 tries,
             )
     except BaseException:

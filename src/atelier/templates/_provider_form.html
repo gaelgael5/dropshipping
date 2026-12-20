@@ -34,7 +34,8 @@
   <label for="p-text">Modèle texte</label>
   <input id="p-text" name="text_model" required maxlength="100" value="{{ val('text_model', cur_defaults[0]) }}">
   <label for="p-image">Modèle image</label>
-  <input id="p-image" name="image_model" required maxlength="100" value="{{ val('image_model', cur_defaults[1]) }}">
+  {# Vide pour DeepSeek, qui ne génère pas d'images. #}
+  <input id="p-image" name="image_model" maxlength="100" value="{{ val('image_model', cur_defaults[1]) or '' }}">
   {% if not editing %}
   {# À l'ajout seulement : changer de type propose les modèles par défaut de ce type. #}
   <script>

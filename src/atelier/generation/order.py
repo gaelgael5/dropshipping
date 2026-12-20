@@ -25,9 +25,15 @@ async def db_set_order(conn: _Conn, usage: str, principal: str, fallback: str | 
         raise OrderError("choisissez le fournisseur principal")
     if fallback == principal:
         raise OrderError("le repli doit être un autre fournisseur que le principal")
-    known = {r["name"] for r in await conn.fetch("SELECT name FROM ai_providers")}
+    rows = await conn.fetch("SELECT name, image_model FROM ai_providers")
+    known = {r["name"]: r["image_model"] for r in rows}
     if principal not in known or (fallback and fallback not in known):
         raise OrderError("fournisseur inconnu")
+    if usage == "image":
+        # Un fournisseur sans modèle image (DeepSeek) ferait échouer chaque génération.
+        for name in (principal, fallback):
+            if name and not known[name]:
+                raise OrderError(f"« {name} » ne génère pas d'images : choisissez-en un autre")
     # Remplacement complet dans une transaction : l'index (usage, provider_name)
     # refuserait un échange principal/repli fait ligne à ligne.
     async with conn.transaction():

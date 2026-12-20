@@ -26,7 +26,7 @@ Chaque configuration lit sa clef dans le coffre (page <a href="/secrets">Secrets
         <td><code class="small">{{ p.secret_ref }}</code>
           {% if p.secret_ref not in present_refs %}<br><span class="badge badge-err">absente du coffre</span>{% endif %}</td>
         <td><code class="small">{{ p.text_model }}</code></td>
-        <td><code class="small">{{ p.image_model }}</code></td>
+        <td>{% if p.image_model %}<code class="small">{{ p.image_model }}</code>{% else %}<span class="small muted">pas d'images</span>{% endif %}</td>
         <td class="small">
           {% if p.last_check_at %}
             <span class="badge {{ 'badge-ok' if p.last_check_ok else 'badge-err' }}">{{ "OK" if p.last_check_ok else "échec" }}</span>

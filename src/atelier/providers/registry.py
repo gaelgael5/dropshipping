@@ -12,6 +12,7 @@ import structlog
 
 from atelier.candidates import repository as repo
 from atelier.providers.base import ProviderClient, ProviderConfig
+from atelier.providers.deepseek_client import DeepSeekClient
 from atelier.providers.errors import ErrorKind, ProviderError
 from atelier.providers.gemini_client import GeminiClient
 from atelier.providers.openai_client import OpenAIClient
@@ -20,12 +21,21 @@ from atelier.vault.cipher import SecretCipher, SecretDecryptError
 
 log = structlog.get_logger(__name__)
 
-_CLIENTS: dict[str, type[ProviderClient]] = {"openai": OpenAIClient, "gemini": GeminiClient}
-KINDS: dict[str, str] = {"gemini": "Google Gemini", "openai": "OpenAI (ChatGPT)"}
+_CLIENTS: dict[str, type[ProviderClient]] = {
+    "openai": OpenAIClient, "gemini": GeminiClient, "deepseek": DeepSeekClient,
+}  # fmt: skip
+KINDS: dict[str, str] = {
+    "gemini": "Google Gemini", "openai": "OpenAI (ChatGPT)", "deepseek": "DeepSeek",
+}  # fmt: skip
+# Types qui ne génèrent pas d'images : pas de modèle image, et jamais dans l'ordre de
+# l'usage « image » (la génération y échouerait à chaque appel).
+TEXT_ONLY_KINDS = frozenset({"deepseek"})
 # Modèles proposés à la création ; réglables ensuite, les noms changent vite.
 DEFAULT_MODELS: dict[str, tuple[str, str]] = {
     "gemini": ("gemini-3.6-flash", "gemini-nano-banana-2.1"),
     "openai": ("gpt-5-mini", "gpt-image-1.5"),
+    # deepseek-flash : le modèle DeepSeek qui lit les images (photos modèles).
+    "deepseek": ("deepseek-flash", ""),
 }
 MODEL_RE = re.compile(r"^[A-Za-z0-9._-]{1,100}$")
 NAME_RE = re.compile(r"^[a-z][a-z0-9_]{0,39}$")
@@ -47,7 +57,7 @@ class ProviderSettings:
     label: str
     secret_ref: str
     text_model: str
-    image_model: str
+    image_model: str | None
     last_check_at: datetime | None = None
     last_check_ok: bool | None = None
 
@@ -70,7 +80,7 @@ async def db_get_provider(conn: repo._Conn, name: str) -> ProviderSettings | Non
 
 def _clean(
     kind: str, label: str, secret_ref: str, text_model: str, image_model: str
-) -> tuple[str, ...]:
+) -> tuple[str | None, ...]:
     if kind not in KINDS:
         raise ProviderInputError(f"type de fournisseur inconnu : {kind}")
     label, secret_ref = label.strip(), secret_ref.strip()
@@ -79,9 +89,16 @@ def _clean(
         raise ProviderInputError("le libellé doit faire de 1 à 100 caractères")
     if not REF_RE.fullmatch(secret_ref):
         raise ProviderInputError("choisissez la clef dans le coffre (référence catégorie/nom)")
-    if not (MODEL_RE.fullmatch(text_model) and MODEL_RE.fullmatch(image_model)):
+    if kind in TEXT_ONLY_KINDS:
+        if image_model:
+            raise ProviderInputError(
+                f"{KINDS[kind]} ne génère pas d'images : laissez le modèle image vide"
+            )
+    elif not MODEL_RE.fullmatch(image_model):
         raise ProviderInputError("nom de modèle invalide (lettres, chiffres, . _ - uniquement)")
-    return kind, label, secret_ref, text_model, image_model
+    if not MODEL_RE.fullmatch(text_model):
+        raise ProviderInputError("nom de modèle invalide (lettres, chiffres, . _ - uniquement)")
+    return kind, label, secret_ref, text_model, image_model or None
 
 
 async def resolve_create_provider(
@@ -163,7 +180,10 @@ async def resolve_check_connection(
         )
         return CheckResult(False, [exc.detail])
     lines, ok = [], True
-    for usage, model in (("texte", settings.text_model), ("image", settings.image_model)):
+    models = [("texte", settings.text_model)]
+    if settings.image_model:  # un fournisseur « texte seulement » n'a rien à contrôler ici
+        models.append(("image", settings.image_model))
+    for usage, model in models:
         try:
             await client.check_model(model)
             lines.append(f"Modèle {usage} « {model} » : accessible.")

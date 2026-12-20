@@ -23,7 +23,7 @@ class ProviderConfig:
     name: str
     api_key: SecretStr
     text_model: str
-    image_model: str
+    image_model: str | None
 
 
 @dataclass(frozen=True)
