@@ -32,8 +32,9 @@ services:
       ATELIER_CAPTURE_TOKEN: ${ATELIER_CAPTURE_TOKEN:-}
       ATELIER_SECRETS_KEY: ${ATELIER_SECRETS_KEY:?définir ATELIER_SECRETS_KEY}
       ATELIER_HTTP_HOST: 0.0.0.0
-      # Facultative : adresse publique annoncée aux clients OAuth/MCP (claude.ai).
-      ATELIER_PUBLIC_URL: ${ATELIER_PUBLIC_URL:-}
+      # Adresse publique (https) : annoncée aux clients OAuth/MCP, et base de l'URI de
+      # retour de la connexion. Obligatoire depuis la connexion OIDC.
+      ATELIER_PUBLIC_URL: ${ATELIER_PUBLIC_URL:?définir ATELIER_PUBLIC_URL (https)}
       # Connexion à l'interface par le fournisseur d'identité de la maison (OIDC).
       # Obligatoires : sans elles, compose refuse de démarrer plutôt que d'exposer un
       # atelier sans connexion. Le secret client vient d'une variable secrète (Komodo).

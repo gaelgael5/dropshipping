@@ -24,6 +24,7 @@ def _env(monkeypatch: pytest.MonkeyPatch, **values: str) -> None:
     monkeypatch.setenv("ATELIER_OIDC_CLIENT_ID", "atelier")
     monkeypatch.setenv("ATELIER_OIDC_CLIENT_SECRET", "secret")
     monkeypatch.setenv("ATELIER_ADMIN_EMAIL", "gerant@exemple.test")
+    monkeypatch.setenv("ATELIER_PUBLIC_URL", "https://atelier.test")
     for key, value in values.items():
         monkeypatch.setenv(f"ATELIER_{key}", value)
 

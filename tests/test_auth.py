@@ -309,7 +309,10 @@ def test_startup_refuses_without_oidc_configuration(tmp_path: Path) -> None:
     message = str(exc.value)
     assert "ATELIER_OIDC_CLIENT_ID" in message and "ATELIER_OIDC_CLIENT_SECRET" in message
     assert "ATELIER_ADMIN_EMAIL" in message and "ATELIER_OIDC_ISSUER" not in message
+    assert "ATELIER_PUBLIC_URL" in message
     _settings(tmp_path).require_oidc()  # complète : aucune erreur
+    plain_http = _settings(tmp_path).model_copy(update={"public_url": "http://drp.test"})
+    assert plain_http.oidc_missing() == ["ATELIER_PUBLIC_URL (https)"]
 
 
 async def test_without_oidc_login_is_unavailable_and_everything_closed(

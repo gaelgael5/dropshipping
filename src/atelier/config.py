@@ -89,6 +89,12 @@ class Settings(BaseSettings):
                 self.oidc_client_secret.get_secret_value() if self.oidc_client_secret else None
             ),
             "ADMIN_EMAIL": self.admin_email,
+            # L'URI de retour déclarée chez le fournisseur et le cookie « Secure » se
+            # déduisent de l'adresse publique : sans elle, ils viendraient de l'hôte
+            # interne vu derrière le relais (http://…:8000), que le fournisseur refuse.
+            "PUBLIC_URL (https)": (
+                self.public_url if (self.public_url or "").startswith("https://") else None
+            ),
         }  # fmt: skip
         return [f"{ENV_PREFIX}{name}" for name, value in values.items() if not value]
 
