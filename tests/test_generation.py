@@ -337,3 +337,50 @@ async def test_provider_key_never_reaches_job_row(world: World) -> None:
     )
     assert row["error"] and key not in row["error"] and key not in row["tries"]
     assert "authentification" in row["error"]
+
+
+async def test_model_gets_several_garment_views_then_the_person_and_a_fidelity_instruction(
+    world: World,
+) -> None:
+    from atelier.generation.worker import EDIT_INSTRUCTION
+
+    # Quatre autres vues du vêtement, de tailles différentes : les plus grandes partent.
+    sizes = [(30, 40), (90, 120), (60, 80), (120, 160)]
+    for size in sizes:
+        await resolve_add_candidate_photo(
+            world.pool, world.store, world.candidate_id, make_image_bytes(size)
+        )
+    seen: dict[str, object] = {}
+
+    class Capture(FakeClient):
+        async def edit_image(self, prompt: str, images: list[ImageInput]) -> bytes:
+            seen["prompt"], seen["images"] = prompt, images
+            return make_image_bytes((80, 120))
+
+    await _request(world)
+    await resolve_run_one_job(world.pool, world.store, factory({"gemini": Capture("gemini", b"")}))
+    images = seen["images"]
+    assert isinstance(images, list) and len(images) == 5  # 4 vues du vêtement + la personne
+    chosen = await world.pool.fetchval(
+        "SELECT file_path FROM candidate_photos WHERE id = $1", world.visual_id
+    )
+    assert images[0].data == world.store.resolve(chosen).read_bytes()  # le visuel choisi en tête
+    ref_path = await world.pool.fetchval("SELECT file_path FROM reference_photos")
+    assert images[-1].data == world.store.resolve(ref_path).read_bytes()  # la personne en dernier
+    prompt = str(seen["prompt"])
+    assert prompt.startswith(EDIT_INSTRUCTION.format(n=4)) and prompt.endswith(PROMPT)
+    assert "EXACTLY this garment" in prompt and "Do not redesign" in prompt
+    # La plus petite vue (30x40) n'a pas été retenue.
+    smallest = await world.pool.fetchval("SELECT file_path FROM candidate_photos WHERE width = 30")
+    assert all(i.data != world.store.resolve(smallest).read_bytes() for i in images)
+
+
+async def test_generation_form_proposes_the_largest_visual(world: World) -> None:
+    from atelier.generation.service import db_generation_form
+
+    big = await resolve_add_candidate_photo(
+        world.pool, world.store, world.candidate_id, make_image_bytes((300, 400))
+    )
+    async with world.pool.acquire() as conn:
+        form = await db_generation_form(conn, world.candidate_id)
+    assert form.source_photo_id == big.id

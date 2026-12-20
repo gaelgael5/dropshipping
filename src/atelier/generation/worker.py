@@ -46,11 +46,34 @@ SWEEP_EVERY_S = 30.0
 ClientFactory = Callable[[ProviderSettings], Awaitable[ProviderClient]]
 
 
+MAX_GARMENT_PHOTOS = 4  # visuel choisi + autres vues du vêtement, les plus grandes d'abord
+
+# Consigne fixe ajoutée à CHAQUE génération (remarque de Gael du 20 décembre 2026 :
+# aucun vêtement généré ne ressemblait aux photos d'origine). Sans elle, le modèle ne
+# sait pas quelle image montre quoi et réinvente un vêtement d'après la description.
+# Les images partent dans cet ordre : vêtement (une ou plusieurs vues), puis personne.
+EDIT_INSTRUCTION = (
+    "The first {n} image(s) are product photos of ONE garment. The LAST image is the"
+    " person to dress. Create a new photo of this exact person (same face, hair, skin tone"
+    " and body) wearing EXACTLY this garment. Reproduce the garment identically: same"
+    " colour and shade, same fabric and knit texture, same cut and fit, same length, same"
+    " neckline, same sleeves, same hem, same stitching, ribbing and every visible detail."
+    " Do not redesign, simplify, restyle or recolour the garment. Ignore the people,"
+    " poses, other clothes and backgrounds of the product photos; keep only the garment."
+    " Additional direction: "
+)
+
+
+def edit_prompt(user_prompt: str, garment_count: int) -> str:
+    return EDIT_INSTRUCTION.format(n=garment_count) + user_prompt
+
+
 @dataclass(frozen=True)
 class _Inputs:
     providers: list[ProviderSettings]
     source_path: str | None
     reference_path: str
+    other_garment_paths: tuple[str, ...] = ()
 
 
 class _JobFailed(Exception):
@@ -66,12 +89,19 @@ async def _db_load_inputs(conn: _Conn, job: repo.Job) -> _Inputs:
     reference = await conn.fetchval(
         "SELECT file_path FROM reference_photos WHERE id = $1", job.reference_id
     )
+    # Autres vues du même vêtement (dos, détails, matière) : elles aident le modèle à le
+    # reproduire fidèlement. Les plus grandes d'abord ; le visuel choisi reste en tête.
+    others = await conn.fetch(
+        "SELECT file_path FROM candidate_photos WHERE candidate_id = $1 AND kind = 'visuel'"
+        " AND id IS DISTINCT FROM $2 ORDER BY width * height DESC, id LIMIT $3",
+        job.candidate_id, job.source_photo_id, MAX_GARMENT_PHOTOS - 1,
+    )  # fmt: skip
     providers = []
     for name in await db_get_order(conn, "image"):
         settings = await db_get_provider(conn, name)
         if settings is not None:
             providers.append(settings)
-    return _Inputs(providers, source, reference)
+    return _Inputs(providers, source, reference, tuple(r["file_path"] for r in others))
 
 
 def _read(store: ImageStore, relative: str) -> bytes:
@@ -87,10 +117,10 @@ async def _generate(
         raise _JobFailed("ordre des fournisseurs non réglé (page Fournisseurs)")
     # La référence part telle qu'elle est stockée : la retoucher ou la redimensionner
     # est interdit (ticket), elle ne passe donc jamais par normalize_image.
-    images = [
-        ImageInput(await asyncio.to_thread(_read, store, inputs.source_path)),
-        ImageInput(await asyncio.to_thread(_read, store, inputs.reference_path)),
-    ]
+    garment = [inputs.source_path, *inputs.other_garment_paths]
+    images = [ImageInput(await asyncio.to_thread(_read, store, p)) for p in garment]
+    images.append(ImageInput(await asyncio.to_thread(_read, store, inputs.reference_path)))
+    prompt = edit_prompt(prompt, len(garment))
     tries: list[dict[str, str]] = []
     for settings in inputs.providers:
         # Bascule sur TOUTE erreur du fournisseur : même une clef refusée chez l'un

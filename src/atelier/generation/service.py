@@ -53,7 +53,14 @@ async def db_generation_form(
     ]
     default_ref = await conn.fetchval("SELECT id FROM reference_photos WHERE is_default")
     prompt = await conn.fetchval("SELECT photo_prompt FROM candidates WHERE id = $1", candidate_id)
-    source = visuals[0][0] if visuals else None
+    # Visuel proposé par défaut : le plus grand (une vignette de 220 px donne au modèle
+    # trop peu de détails pour reproduire fidèlement le vêtement).
+    largest = await conn.fetchval(
+        "SELECT id FROM candidate_photos WHERE candidate_id = $1 AND kind = 'visuel'"
+        " ORDER BY width * height DESC, id LIMIT 1",
+        candidate_id,
+    )
+    source = largest if visuals else None
     if from_photo_id is not None:
         # Rejeu : on repart des entrées EXACTES de la photo, chacune modifiable ensuite.
         row = await conn.fetchrow(
