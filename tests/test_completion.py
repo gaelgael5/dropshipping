@@ -351,8 +351,17 @@ async def test_prompts_page_create_version_activate_and_link_site(
         assert (await c.post(f"/pages/{page_id}/completion")).status_code == 303
         assert (await _page(migrated_pool, page_id))["completion_status"] == "en_attente"
         assert (await c.post("/pages/999/completion")).status_code == 409
+        refused = await c.post(f"/prompts/{pid}/delete")
+        assert refused.status_code == 400 and HOST in refused.text
+        await c.post(f"/prompts/{pid}/rename", data={"name": "Fiche master"})
+        assert await migrated_pool.fetchval("SELECT name FROM prompts") == "Fiche master"
+        bad_name = await c.post(f"/prompts/{pid}/rename", data={"name": " "})
+        assert bad_name.status_code == 400
         await c.post("/prompts/sites", data={"host": HOST, "prompt_id": ""})
         assert await migrated_pool.fetchval("SELECT count(*) FROM site_prompts") == 0
+        assert (await c.post(f"/prompts/{pid}/delete")).status_code == 303
+        assert await migrated_pool.fetchval("SELECT count(*) FROM prompts") == 0
+        assert (await c.post("/prompts/999/delete")).status_code == 400
 
 
 async def test_dry_run_on_page_not_yet_analysed_uses_active_reading(
@@ -373,3 +382,30 @@ async def test_dry_run_on_page_not_yet_analysed_uses_active_reading(
     assert not error and out["candidate_id"] is None and out["photos_sent"] == 1
     prompt = gemini.calls[0][0]
     assert "Wool Coat" in prompt and "EU Warehouse" in prompt
+
+
+async def test_rename_and_delete_prompt_refused_while_a_site_uses_it(
+    migrated_pool: asyncpg.Pool, store: ImageStore
+) -> None:
+    ctx = ToolContext(migrated_pool, store, "https://a.test", None, "agent")
+    _, created = await _call(ctx, "create_prompt", {"name": "Fiche", "instructions": "x"})
+    pid = created["prompt_id"]
+    await _call(ctx, "add_prompt_version", {"prompt_id": pid, "instructions": "y"})
+    _, other = await _call(ctx, "create_prompt", {"name": "Autre", "instructions": "x"})
+    error, text = await _call(ctx, "rename_prompt", {"prompt_id": pid, "name": "autre"})
+    assert error and "déjà pris" in text
+    _, renamed = await _call(ctx, "rename_prompt", {"prompt_id": pid, "name": "Fiche master"})
+    assert renamed["name"] == "Fiche master"
+    await _call(ctx, "set_site_prompt", {"host": HOST, "prompt_id": pid})
+    error, text = await _call(ctx, "delete_prompt", {"prompt_id": pid})
+    assert error and HOST in text and "retirez" in text
+    assert await migrated_pool.fetchval("SELECT count(*) FROM prompt_versions") == 3
+    await _call(ctx, "set_site_prompt", {"host": HOST, "prompt_id": None})
+    _, deleted = await _call(ctx, "delete_prompt", {"prompt_id": pid})
+    assert deleted == {"prompt_id": pid, "deleted": True}
+    assert await migrated_pool.fetchval("SELECT count(*) FROM prompt_versions") == 1
+    for name, args in (("delete_prompt", {"prompt_id": pid}),
+                       ("rename_prompt", {"prompt_id": pid, "name": "x"})):  # fmt: skip
+        error, text = await _call(ctx, name, args)
+        assert error and "introuvable" in text
+    assert other["prompt_id"] != pid

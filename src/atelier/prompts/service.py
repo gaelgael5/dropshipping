@@ -195,3 +195,37 @@ async def db_site_active_prompt(conn: _Conn, host: str) -> PromptVersion | None:
         host,
     )
     return PromptVersion(**dict(row)) if row else None
+
+
+async def resolve_rename_prompt(pool: asyncpg.Pool, prompt_id: int, raw_name: object) -> str:
+    name = _name(raw_name)
+    try:
+        done = await pool.fetchval(
+            "UPDATE prompts SET name = $2 WHERE id = $1 RETURNING 1", prompt_id, name
+        )
+    except asyncpg.UniqueViolationError:
+        raise PromptError(f"le nom « {name} » est déjà pris") from None
+    if done is None:
+        raise PromptError(f"prompt n° {prompt_id} introuvable")
+    log.info("prompt_renomme", prompt=prompt_id)
+    return name
+
+
+async def resolve_delete_prompt(pool: asyncpg.Pool, prompt_id: int) -> None:
+    """Supprime un prompt et ses versions ; REFUSÉ s'il est associé à un site.
+
+    Décision de Gael (20 décembre 2026) : la suppression doit échouer sur un prompt
+    utilisé, pour qu'un site ne perde jamais sa complétion en silence. La contrainte
+    RESTRICT de site_prompts le garantit aussi en base ; on nomme ici les sites.
+    """
+    async with pool.acquire() as conn, conn.transaction():
+        if not await conn.fetchval("SELECT 1 FROM prompts WHERE id = $1 FOR UPDATE", prompt_id):
+            raise PromptError(f"prompt n° {prompt_id} introuvable")
+        hosts = await conn.fetch(
+            "SELECT host FROM site_prompts WHERE prompt_id = $1 ORDER BY host", prompt_id
+        )
+        if hosts:
+            used = ", ".join(r["host"] for r in hosts)
+            raise PromptError(f"prompt utilisé par {used} : retirez d'abord l'association du site")
+        await conn.execute("DELETE FROM prompts WHERE id = $1", prompt_id)
+    log.info("prompt_supprime", prompt=prompt_id)

@@ -37,6 +37,12 @@ dans l'arbre), taille de colis, expédition depuis l'Europe et prompt photo. Seu
 {% for pid, versions in prompts.items() %}
 <section class="capture" id="prompt-{{ pid }}">
   <h3>{{ versions[0].name }} <span class="muted small">n° {{ pid }}</span></h3>
+  <form method="post" action="/prompts/{{ pid }}/rename" class="inline">
+    <input name="name" value="{{ versions[0].name }}" required aria-label="Nouveau nom">
+    <button type="submit" class="link">Renommer</button></form>
+  <form method="post" action="/prompts/{{ pid }}/delete" class="inline"
+        onsubmit="return confirm('Supprimer ce prompt et toutes ses versions ?')">
+    <button type="submit" class="link-danger">Supprimer</button></form>
   {% for v in versions %}
   <details {% if v.is_active %}open{% endif %}>
     <summary>Version {{ v.version }}{% if v.is_active %} <span class="badge badge-ok">active</span>{% endif %}

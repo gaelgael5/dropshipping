@@ -10,7 +10,7 @@ from typing import Any
 
 from atelier.completion.service import CompletionRefusedError, resolve_inputs, resolve_propose
 from atelier.completion.worker import db_requeue_completion
-from atelier.mcp.category_tools import _CREATE, _WRITE, _id, _str
+from atelier.mcp.category_tools import _CREATE, _DELETE, _WRITE, _id, _str
 from atelier.mcp.tools import Tool, ToolContext, ToolInputError, _int, _schema
 from atelier.prompts import service as prompts
 from atelier.reading.service import ReadingConfigError
@@ -124,6 +124,24 @@ async def _test(ctx: ToolContext, args: dict[str, Any]) -> Any:
             "photos_sent": len(inputs.photo_paths), "written": []}  # fmt: skip
 
 
+async def _rename(ctx: ToolContext, args: dict[str, Any]) -> Any:
+    prompt_id = _id(args, "prompt_id")
+    try:
+        name = await prompts.resolve_rename_prompt(ctx.pool, prompt_id, args.get("name"))
+    except prompts.PromptError as exc:
+        raise _guard(exc) from None
+    return {"prompt_id": prompt_id, "name": name}
+
+
+async def _delete(ctx: ToolContext, args: dict[str, Any]) -> Any:
+    prompt_id = _id(args, "prompt_id")
+    try:
+        await prompts.resolve_delete_prompt(ctx.pool, prompt_id)
+    except prompts.PromptError as exc:
+        raise _guard(exc) from None
+    return {"prompt_id": prompt_id, "deleted": True}
+
+
 async def _relaunch(ctx: ToolContext, args: dict[str, Any]) -> Any:
     page_id = _id(args, "page_id")
     async with ctx.pool.acquire() as conn:
@@ -162,6 +180,16 @@ PROMPT_TOOLS = (
          "Active une version d'un prompt ; la version active précédente est désactivée.",
          _schema({"prompt_id": _PROMPT_ID, "version": _VERSION}, ["prompt_id", "version"]),
          _activate, _WRITE),
+    Tool("rename_prompt",
+         "Renomme un prompt. Ses versions, sa version active et ses sites associés ne"
+         " changent pas.",
+         _schema({"prompt_id": _PROMPT_ID, "name": {"type": "string"}}, ["prompt_id", "name"]),
+         _rename, _WRITE),
+    Tool("delete_prompt",
+         "Supprime un prompt et toutes ses versions. REFUSÉ tant qu'un site l'utilise :"
+         " retirer d'abord l'association avec set_site_prompt (prompt_id null).",
+         _schema({"prompt_id": _PROMPT_ID}, ["prompt_id"]),
+         _delete, _DELETE),
     Tool("set_site_prompt",
          "Associe un prompt au paramétrage d'un site (prompt_id null : retire l'association)."
          " Après la lecture d'une page de ce site, la fiche créée est complétée par ce prompt.",

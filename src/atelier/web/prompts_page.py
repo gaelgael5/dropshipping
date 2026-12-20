@@ -76,6 +76,24 @@ async def activate(request: Request, prompt_id: int, version: int) -> Response:
     return RedirectResponse("/prompts", status_code=303)
 
 
+@router.post("/prompts/{prompt_id:int}/rename", response_model=None)
+async def rename(request: Request, prompt_id: int, name: Annotated[str, Form()] = "") -> Response:
+    try:
+        await prompts.resolve_rename_prompt(request.app.state.pool, prompt_id, name)
+    except prompts.PromptError as exc:
+        return await _page(request, str(exc))
+    return RedirectResponse("/prompts", status_code=303)
+
+
+@router.post("/prompts/{prompt_id:int}/delete", response_model=None)
+async def delete(request: Request, prompt_id: int) -> Response:
+    try:
+        await prompts.resolve_delete_prompt(request.app.state.pool, prompt_id)
+    except prompts.PromptError as exc:
+        return await _page(request, str(exc))
+    return RedirectResponse("/prompts", status_code=303)
+
+
 @router.post("/prompts/sites", response_model=None)
 async def set_site(
     request: Request, host: Annotated[str, Form()] = "", prompt_id: Annotated[str, Form()] = ""

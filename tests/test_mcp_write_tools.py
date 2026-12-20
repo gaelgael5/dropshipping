@@ -58,7 +58,13 @@ async def test_tools_list_has_write_tools_without_publish_or_delete(ctx: ToolCon
     # (catégorie vide, plateforme inutilisée, correspondance) : toute autre est une
     # nouvelle décision, qui doit casser ce test.
     deleting = {n for n in names if any(w in n for w in ("delete", "remove"))}
-    assert deleting == {"delete_category", "delete_platform", "remove_category_platform_mapping"}
+    # delete_prompt : ajouté le même jour, refusé sur un prompt utilisé par un site.
+    assert deleting == {
+        "delete_category",
+        "delete_platform",
+        "remove_category_platform_mapping",
+        "delete_prompt",
+    }
     for tool in reply["result"]["tools"]:  # type: ignore[index]
         # Aucun argument ne peut porter un binaire : que des entiers et des chaînes courtes.
         for prop in tool["inputSchema"]["properties"].values():

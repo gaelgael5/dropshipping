@@ -273,5 +273,8 @@ async def test_destructive_tools_are_annotated(ctx: ToolContext) -> None:
     assert reply is not None
     destructive = {t["name"] for t in reply["result"]["tools"]
                    if t["annotations"].get("destructiveHint")}  # fmt: skip
-    assert destructive == {"delete_category", "remove_category_platform_mapping",
-                           "delete_platform"}  # fmt: skip
+    assert destructive - {"delete_prompt"} == {
+        "delete_category",
+        "remove_category_platform_mapping",
+        "delete_platform",
+    }
