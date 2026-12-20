@@ -170,3 +170,26 @@ async def test_mannequins_page_offers_creation_and_reports_missing_provider(
             "/references/mannequin", data={"label": "Léa", "description": "Femme 30 ans"}
         )
         assert reply.status_code == 422 and "Fournisseurs" in reply.text
+
+
+async def test_unused_mannequin_can_be_deleted_used_one_cannot(
+    migrated_pool: asyncpg.Pool, store: ImageStore
+) -> None:
+    from atelier.images.photos import ReferenceInUseError, resolve_delete_reference
+
+    await _order(migrated_pool)
+    make = factory({"gemini": FakeImage(PORTRAIT)})
+    unused = await resolve_create_mannequin(migrated_pool, store, make, "A", "Femme 30 ans")
+    used = await resolve_create_mannequin(migrated_pool, store, make, "B", "Femme 40 ans")
+    cid = await migrated_pool.fetchval("INSERT INTO candidates (title) VALUES ('x') RETURNING id")
+    await migrated_pool.execute(
+        "INSERT INTO generation_jobs (candidate_id, reference_id, prompt) VALUES ($1, $2, 'p')",
+        cid, used.id,
+    )  # fmt: skip
+    assert await resolve_delete_reference(migrated_pool, store, unused.id) is True
+    assert not store.resolve(unused.file_path).exists()
+    assert await resolve_delete_reference(migrated_pool, store, unused.id) is False
+    with pytest.raises(ReferenceInUseError):
+        await resolve_delete_reference(migrated_pool, store, used.id)
+    assert store.resolve(used.file_path).exists()
+    assert "relaxed natural pose" in FRAME and "warm genuine smile" in FRAME

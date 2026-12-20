@@ -10,9 +10,11 @@ from atelier.images.mannequins import MannequinError, resolve_create_mannequin
 from atelier.images.normalize import MAX_UPLOAD_BYTES, InvalidImageError
 from atelier.images.photos import (
     CandidateNotFoundError,
+    ReferenceInUseError,
     resolve_add_candidate_photo,
     resolve_add_reference,
     resolve_delete_candidate_photo,
+    resolve_delete_reference,
 )
 from atelier.images.store import ImageStore, UnsafePathError
 from atelier.providers.base import ProviderClient
@@ -166,6 +168,19 @@ async def create_mannequin(
         await resolve_create_mannequin(pool, _store(request), client_for, label, description)
     except (MannequinError, InvalidImageError) as exc:
         return await _references_page(request, error=str(exc), status_code=422)
+    return RedirectResponse("/references", status_code=303)
+
+
+@router.post("/references/{reference_id}/delete", response_model=None)
+async def delete_reference(request: Request, reference_id: int) -> Response:
+    try:
+        found = await resolve_delete_reference(
+            request.app.state.pool, _store(request), reference_id
+        )
+    except ReferenceInUseError as exc:
+        return await _references_page(request, error=str(exc), status_code=409)
+    if not found:
+        raise HTTPException(status_code=404)
     return RedirectResponse("/references", status_code=303)
 
 

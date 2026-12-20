@@ -89,3 +89,28 @@ async def resolve_add_reference(
         raise
     log.info("reference_deposee", reference_id=reference.id, par_defaut=reference.is_default)
     return reference
+
+
+class ReferenceInUseError(ValueError):
+    """Le mannequin a servi à des photos générées : il reste pour leur traçabilité."""
+
+
+async def resolve_delete_reference(
+    pool: asyncpg.Pool, store: ImageStore, reference_id: int
+) -> bool:
+    """Retire un mannequin jamais utilisé ; rend False s'il n'existe pas."""
+    try:
+        path = await pool.fetchval(
+            "DELETE FROM reference_photos WHERE id = $1 RETURNING file_path", reference_id
+        )
+    # ON DELETE RESTRICT (photos générées, traitements) : on garde le mannequin qui a
+    # servi, sinon une photo générée ne saurait plus avec quelle référence elle l'a été.
+    except (asyncpg.RestrictViolationError, asyncpg.ForeignKeyViolationError):
+        raise ReferenceInUseError(
+            "ce mannequin a servi à des photos générées : il ne peut pas être supprimé"
+        ) from None
+    if path is None:
+        return False
+    await asyncio.to_thread(store.file_delete, path)
+    log.info("reference_supprimee", reference_id=reference_id)
+    return True

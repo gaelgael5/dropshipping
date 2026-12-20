@@ -49,6 +49,10 @@ neutre. Créer ou déposer un mannequin ne modifie aucune photo déjà généré
         <button type="submit" class="link">Utiliser par défaut</button>
       </form>
       {% endif %}
+      <form method="post" action="/references/{{ item.ref.id }}/delete"
+            onsubmit="return confirm('Supprimer ce mannequin ?')">
+        <button type="submit" class="link-danger">Supprimer</button>
+      </form>
     </div>
   </li>
   {% endfor %}

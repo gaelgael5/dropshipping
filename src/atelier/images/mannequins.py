@@ -23,14 +23,18 @@ MAX_DESCRIPTION = 1000
 
 # Cadre TOUJOURS ajouté à la description, quelle qu'elle soit : une personne fictive et
 # adulte (jamais une vraie personne, jamais un mineur), photographiée de façon à servir
-# de base à la photo portée (en pied, vêtements unis près du corps, fond neutre).
+# de base à la photo portée (en pied, vêtements unis près du corps, fond simple).
+# Pose détendue et sourire naturel : demande de Gael (20 décembre 2026), les premiers
+# mannequins, en pose neutre de face, paraissaient crispés.
 FRAME = (
-    "Realistic fashion catalogue photograph of a FICTIONAL ADULT person who does not exist"
-    " and does not resemble any real or famous person. Full body, standing facing the"
-    " camera, arms relaxed along the body, feet visible, neutral expression. Wearing plain"
+    "Natural, candid-looking lifestyle fashion photograph of a FICTIONAL ADULT person who"
+    " does not exist and does not resemble any real or famous person. Full body, feet"
+    " visible, standing in a relaxed natural pose (weight on one leg, shoulders loose, one"
+    " hand casually near the hip or in a pocket), warm genuine smile, soft friendly eyes,"
+    " at ease and not stiff, as if photographed mid-moment by a friend. Wearing plain"
     " fitted neutral basics (plain white t-shirt, plain black leggings), no logo, no"
-    " accessories. Plain light grey studio background, soft even lighting, sharp focus,"
-    " high resolution. Person description: "
+    " accessories. Simple light neutral background, soft natural daylight, gentle"
+    " shadows, realistic skin texture, sharp focus, high resolution. Person description: "
 )
 
 
