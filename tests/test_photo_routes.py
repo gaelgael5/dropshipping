@@ -126,10 +126,14 @@ async def test_references_upload_list_and_default(client: httpx.AsyncClient) -> 
     empty = await client.get("/references")
     assert "Aucun mannequin" in empty.text
     first = await client.post(
-        "/references", data={"label": "Face"}, files=_upload(make_image_bytes())
+        "/references", data={"label": "Face", "gender": "femme"}, files=_upload(make_image_bytes())
     )
     assert first.status_code == 303
-    await client.post("/references", data={"label": "Profil"}, files=_upload(make_image_bytes()))
+    await client.post(
+        "/references",
+        data={"label": "Profil", "gender": "homme"},
+        files=_upload(make_image_bytes()),
+    )
     page = await client.get("/references")
     assert page.text.count("Par défaut</span>") == 1
     ref_id = re.findall(r'action="/references/(\d+)/default"', page.text)[0]
@@ -139,6 +143,8 @@ async def test_references_upload_list_and_default(client: httpx.AsyncClient) -> 
 
 
 async def test_references_invalid_upload_shows_message(client: httpx.AsyncClient) -> None:
-    response = await client.post("/references", data={"label": "x"}, files=_upload(b"zzz"))
+    response = await client.post(
+        "/references", data={"label": "x", "gender": "femme"}, files=_upload(b"zzz")
+    )
     assert response.status_code == 422
     assert "pas une image" in response.text

@@ -70,8 +70,11 @@ async def resolve_delete_candidate_photo(
     return photo
 
 
+GENDERS = ("femme", "homme")
+
+
 async def resolve_add_reference(
-    pool: asyncpg.Pool, store: ImageStore, label: str, raw: bytes
+    pool: asyncpg.Pool, store: ImageStore, label: str, raw: bytes, gender: str | None = None
 ) -> repo.ReferenceRow:
     clean_label = label.strip()[:MAX_LABEL_LENGTH] or "Référence"
     image = await asyncio.to_thread(normalize_image, raw)
@@ -82,7 +85,7 @@ async def resolve_add_reference(
     try:
         async with pool.acquire() as conn:
             reference = await repo.db_insert_reference(
-                conn, clean_label, relative, image.width, image.height
+                conn, clean_label, relative, image.width, image.height, gender
             )
     except BaseException:
         await asyncio.to_thread(store.file_delete, relative)

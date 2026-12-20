@@ -29,6 +29,7 @@ class ReferenceRow:
     height: int
     is_default: bool
     created_at: datetime
+    gender: str | None = None  # « femme » ou « homme » ; None : pas encore renseigné
 
 
 def _returned(row: asyncpg.Record | None) -> asyncpg.Record:
@@ -48,7 +49,7 @@ def _photo(r: asyncpg.Record) -> PhotoRow:
 def _reference(r: asyncpg.Record) -> ReferenceRow:
     return ReferenceRow(
         r["id"], r["label"], r["file_path"], r["width"], r["height"], r["is_default"],
-        r["created_at"],
+        r["created_at"], r["gender"],
     )  # fmt: skip
 
 
@@ -80,15 +81,16 @@ async def db_delete_candidate_photo(conn: _Conn, photo_id: int) -> PhotoRow | No
 
 
 async def db_insert_reference(
-    conn: _Conn, label: str, file_path: str, width: int, height: int
+    conn: _Conn, label: str, file_path: str, width: int, height: int, gender: str | None = None
 ) -> ReferenceRow:
     # La première référence déposée devient celle par défaut : sans cela, la
     # génération n'aurait aucune référence tant qu'on n'a pas pensé à en désigner une.
     row = await conn.fetchrow(
-        "INSERT INTO reference_photos (label, file_path, width, height, is_default)"
-        " VALUES ($1, $2, $3, $4, NOT EXISTS (SELECT 1 FROM reference_photos WHERE is_default))"
+        "INSERT INTO reference_photos (label, file_path, width, height, gender, is_default)"
+        " VALUES ($1, $2, $3, $4, $5,"
+        "         NOT EXISTS (SELECT 1 FROM reference_photos WHERE is_default))"
         " RETURNING *",
-        label, file_path, width, height,
+        label, file_path, width, height, gender,
     )  # fmt: skip
     return _reference(_returned(row))
 
@@ -115,3 +117,10 @@ async def db_set_default_reference(conn: _Conn, reference_id: int) -> bool:
             "UPDATE reference_photos SET is_default = true WHERE id = $1", reference_id
         )
     return True
+
+
+async def db_set_reference_gender(conn: _Conn, reference_id: int, gender: str) -> bool:
+    done = await conn.fetchval(
+        "UPDATE reference_photos SET gender = $2 WHERE id = $1 RETURNING 1", reference_id, gender
+    )
+    return done is not None

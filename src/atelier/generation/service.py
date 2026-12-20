@@ -41,9 +41,14 @@ async def db_generation_form(
         )
     ]
     references = [
-        (r["id"], r["label"] + (" (par défaut)" if r["is_default"] else ""))
+        (
+            r["id"],
+            r["label"]
+            + (f" · {r['gender']}" if r["gender"] else "")
+            + (" (par défaut)" if r["is_default"] else ""),
+        )
         for r in await conn.fetch(
-            "SELECT id, label, is_default FROM reference_photos ORDER BY id DESC"
+            "SELECT id, label, gender, is_default FROM reference_photos ORDER BY id DESC"
         )
     ]
     default_ref = await conn.fetchval("SELECT id FROM reference_photos WHERE is_default")

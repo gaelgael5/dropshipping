@@ -10,7 +10,11 @@ neutre. Créer ou déposer un mannequin ne modifie aucune photo déjà généré
       onsubmit="this.querySelector('button').disabled = true; this.querySelector('button').textContent = 'Création en cours (jusqu\'à une minute)…';">
   <h2>Créer un mannequin virtuel</h2>
   <label for="m-label">Nom</label>
-  <input id="m-label" name="label" type="text" maxlength="120" required placeholder="Léa — femme, 30 ans, brune">
+  <input id="m-label" name="label" type="text" maxlength="120" required placeholder="Léa — 30 ans, brune">
+  <label for="m-gender">Genre</label>
+  <select id="m-gender" name="gender" required>
+    <option value="">— choisir —</option><option value="femme">Femme</option><option value="homme">Homme</option>
+  </select>
   <label for="m-desc">Description</label>
   <textarea id="m-desc" name="description" rows="3" maxlength="1000" required
             placeholder="Femme d'environ 30 ans, 1,70 m, silhouette mince, cheveux châtains mi-longs, teint clair"></textarea>
@@ -23,6 +27,10 @@ neutre. Créer ou déposer un mannequin ne modifie aucune photo déjà généré
 <form method="post" action="/references" enctype="multipart/form-data" class="capture upload-form">
   <label for="ref-label">Libellé</label>
   <input id="ref-label" name="label" type="text" maxlength="120" placeholder="Mannequin face, fond blanc">
+  <label for="ref-gender">Genre</label>
+  <select id="ref-gender" name="gender" required>
+    <option value="">— choisir —</option><option value="femme">Femme</option><option value="homme">Homme</option>
+  </select>
   <label for="ref-file">Photo</label>
   <input id="ref-file" name="file" type="file" accept="image/*" required>
   <button type="submit">Déposer</button>
@@ -42,6 +50,13 @@ neutre. Créer ou déposer un mannequin ne modifie aucune photo déjà généré
     {% endif %}
     <div class="photo-meta">
       <span>{{ item.ref.label }}</span>
+      <form method="post" action="/references/{{ item.ref.id }}/gender" class="inline-edit">
+        <select name="gender" aria-label="Genre de {{ item.ref.label }}" onchange="this.form.submit()">
+          {% if not item.ref.gender %}<option value="" selected>— genre ? —</option>{% endif %}
+          <option value="femme"{% if item.ref.gender == "femme" %} selected{% endif %}>Femme</option>
+          <option value="homme"{% if item.ref.gender == "homme" %} selected{% endif %}>Homme</option>
+        </select>
+      </form>
       {% if item.ref.is_default %}
       <span class="badge badge-ok">Par défaut</span>
       {% else %}

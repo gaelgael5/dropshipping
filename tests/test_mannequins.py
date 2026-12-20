@@ -85,10 +85,11 @@ async def test_mannequin_is_fictional_adult_frame_plus_description_and_falls_bac
     openai = FakeImage(PORTRAIT)
     ref = await resolve_create_mannequin(
         migrated_pool, store, factory({"gemini": gemini, "openai": openai}),
-        "Léa", "Femme de 30 ans, brune",
+        "Léa", "Femme de 30 ans, brune", "femme",
     )  # fmt: skip
     assert ref.label == "Léa" and ref.is_default  # premier mannequin : par défaut
-    assert openai.prompts == [FRAME + "Femme de 30 ans, brune"]
+    assert openai.prompts == [FRAME + "A woman. Femme de 30 ans, brune"]
+    assert ref.gender == "femme"
     assert "FICTIONAL ADULT" in FRAME and "does not resemble any real" in FRAME
     assert store.resolve(ref.file_path).is_file()
 
@@ -104,7 +105,7 @@ async def test_bad_input_is_refused_before_any_call(
     client = FakeImage(PORTRAIT)
     with pytest.raises(MannequinError, match=why):
         await resolve_create_mannequin(
-            migrated_pool, store, factory({"gemini": client}), label, description
+            migrated_pool, store, factory({"gemini": client}), label, description, "femme"
         )
     assert client.prompts == []
 
@@ -113,13 +114,15 @@ async def test_without_image_provider_or_when_all_fail_nothing_is_saved(
     migrated_pool: asyncpg.Pool, store: ImageStore
 ) -> None:
     with pytest.raises(MannequinError, match="Fournisseurs"):
-        await resolve_create_mannequin(migrated_pool, store, factory({}), "L", "Femme brune")
+        await resolve_create_mannequin(
+            migrated_pool, store, factory({}), "L", "Femme brune", "femme"
+        )
     await _order(migrated_pool)
     down = ProviderError("x", ErrorKind.CONTENT, "refus")
     with pytest.raises(MannequinError, match=r"gemini.*openai"):
         await resolve_create_mannequin(
             migrated_pool, store, factory({"gemini": FakeImage(down), "openai": FakeImage(down)}),
-            "L", "Femme brune",
+            "L", "Femme brune", "femme",
         )  # fmt: skip
     assert await migrated_pool.fetchval("SELECT count(*) FROM reference_photos") == 0
 
@@ -137,8 +140,12 @@ async def test_mcp_mannequin_tools(migrated_pool: asyncpg.Pool, store: ImageStor
         r = reply["result"]
         return (True, r["content"][0]["text"]) if r["isError"] else (False, r["structuredContent"])
 
-    _, first = await call("create_mannequin", {"label": "Léa", "description": "Femme 30 ans"})
-    _, second = await call("create_mannequin", {"label": "Tom", "description": "Homme 35 ans"})
+    _, first = await call(
+        "create_mannequin", {"label": "Léa", "description": "Femme 30 ans", "gender": "femme"}
+    )
+    _, second = await call(
+        "create_mannequin", {"label": "Tom", "description": "Homme 35 ans", "gender": "homme"}
+    )
     _, chosen = await call("set_default_mannequin", {"reference_id": second["reference_id"]})
     assert chosen["default"] is True
     _, listed = await call("list_mannequins", {})
@@ -146,8 +153,19 @@ async def test_mcp_mannequin_tools(migrated_pool: asyncpg.Pool, store: ImageStor
     assert defaults == ["Tom"] and first["url"].startswith("/media/")
     error, text = await call("set_default_mannequin", {"reference_id": 999})
     assert error and "introuvable" in text
-    error, text = await call("create_mannequin", {"label": "X", "description": "a"})
+    error, text = await call(
+        "create_mannequin", {"label": "X", "description": "a", "gender": "femme"}
+    )
     assert error and "description" in text
+    error, text = await call(
+        "create_mannequin", {"label": "X", "description": "Femme 30 ans", "gender": "autre"}
+    )
+    assert error and "genre" in text
+    _, fixed = await call("set_mannequin_gender", {"reference_id": first["reference_id"],
+                                                    "gender": "homme"})  # fmt: skip
+    assert fixed["gender"] == "homme" and second["gender"] == "homme"
+    error, text = await call("set_mannequin_gender", {"reference_id": 1, "gender": "x"})
+    assert error and "femme ou homme" in text
 
 
 async def test_mannequins_page_offers_creation_and_reports_missing_provider(
@@ -167,9 +185,23 @@ async def test_mannequins_page_offers_creation_and_reports_missing_provider(
         page = (await c.get("/references")).text
         assert "<h1>Mannequins</h1>" in page and 'action="/references/mannequin"' in page
         reply = await c.post(
-            "/references/mannequin", data={"label": "Léa", "description": "Femme 30 ans"}
+            "/references/mannequin",
+            data={"label": "Léa", "description": "Femme 30 ans", "gender": "femme"},
         )
         assert reply.status_code == 422 and "Fournisseurs" in reply.text
+        assert 'name="gender" required' in page
+        missing = await c.post("/references", data={"label": "x"},
+                               files={"file": ("a.jpg", PORTRAIT, "image/jpeg")})  # fmt: skip
+        assert missing.status_code == 422 and "femme ou homme" in missing.text
+        await c.post("/references", data={"label": "Léa", "gender": "femme"},
+                     files={"file": ("a.jpg", PORTRAIT, "image/jpeg")})  # fmt: skip
+        ref = await migrated_pool.fetchval("SELECT id FROM reference_photos")
+        assert (
+            await c.post(f"/references/{ref}/gender", data={"gender": "homme"})
+        ).status_code == 303
+        assert await migrated_pool.fetchval("SELECT gender FROM reference_photos") == "homme"
+        assert (await c.post(f"/references/{ref}/gender", data={"gender": "x"})).status_code == 422
+        assert (await c.post("/references/999/gender", data={"gender": "femme"})).status_code == 404
 
 
 async def test_unused_mannequin_can_be_deleted_used_one_cannot(
@@ -179,8 +211,10 @@ async def test_unused_mannequin_can_be_deleted_used_one_cannot(
 
     await _order(migrated_pool)
     make = factory({"gemini": FakeImage(PORTRAIT)})
-    unused = await resolve_create_mannequin(migrated_pool, store, make, "A", "Femme 30 ans")
-    used = await resolve_create_mannequin(migrated_pool, store, make, "B", "Femme 40 ans")
+    unused = await resolve_create_mannequin(
+        migrated_pool, store, make, "A", "Femme 30 ans", "femme"
+    )
+    used = await resolve_create_mannequin(migrated_pool, store, make, "B", "Femme 40 ans", "femme")
     cid = await migrated_pool.fetchval("INSERT INTO candidates (title) VALUES ('x') RETURNING id")
     await migrated_pool.execute(
         "INSERT INTO generation_jobs (candidate_id, reference_id, prompt) VALUES ($1, $2, 'p')",

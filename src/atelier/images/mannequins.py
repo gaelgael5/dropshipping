@@ -10,7 +10,7 @@ import structlog
 
 from atelier.generation.order import db_get_order
 from atelier.images import repository as repo
-from atelier.images.photos import resolve_add_reference
+from atelier.images.photos import GENDERS, resolve_add_reference
 from atelier.images.store import ImageStore
 from atelier.providers.base import ProviderClient
 from atelier.providers.errors import ProviderError
@@ -38,15 +38,20 @@ FRAME = (
 )
 
 
+_GENDER_EN = {"femme": "A woman. ", "homme": "A man. "}
+
+
 class MannequinError(ValueError):
     """Création refusée ou impossible ; le message se montre tel quel."""
 
 
 async def resolve_create_mannequin(
     pool: asyncpg.Pool, store: ImageStore, client_factory: ClientFactory, label: str,
-    description: str,
+    description: str, gender: str,
 ) -> repo.ReferenceRow:  # fmt: skip
     text = description.strip()
+    if gender not in GENDERS:
+        raise MannequinError("genre : femme ou homme")
     if not 3 <= len(text) <= MAX_DESCRIPTION:
         raise MannequinError(f"la description doit faire de 3 à {MAX_DESCRIPTION} caractères")
     if not label.strip():
@@ -65,11 +70,12 @@ async def resolve_create_mannequin(
     for settings in providers:
         try:
             client = await client_factory(settings)
-            raw = await client.generate_image(FRAME + text)
+            # Le genre choisi est dit explicitement au modèle, avant la description libre.
+            raw = await client.generate_image(FRAME + _GENDER_EN[gender] + text)
         except ProviderError as exc:
             failures.append(f"{settings.name} : {exc.kind.value} — {exc.detail}")
             continue
-        reference = await resolve_add_reference(pool, store, label, raw)
+        reference = await resolve_add_reference(pool, store, label, raw, gender)
         log.info("mannequin_cree", reference_id=reference.id, fournisseur=settings.name)
         return reference
     raise MannequinError(

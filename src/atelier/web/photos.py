@@ -9,6 +9,7 @@ from atelier.images import repository as repo
 from atelier.images.mannequins import MannequinError, resolve_create_mannequin
 from atelier.images.normalize import MAX_UPLOAD_BYTES, InvalidImageError
 from atelier.images.photos import (
+    GENDERS,
     CandidateNotFoundError,
     ReferenceInUseError,
     resolve_add_candidate_photo,
@@ -144,10 +145,13 @@ async def upload_reference(
     request: Request,
     file: Annotated[UploadFile, File()],
     label: Annotated[str, Form()] = "",
+    gender: Annotated[str, Form()] = "",
 ) -> Response:
+    if gender not in GENDERS:
+        return await _references_page(request, error="Genre : femme ou homme.", status_code=422)
     try:
         await resolve_add_reference(
-            request.app.state.pool, _store(request), label, await _read_capped(file)
+            request.app.state.pool, _store(request), label, await _read_capped(file), gender
         )
     except InvalidImageError as exc:
         return await _references_page(request, error=str(exc), status_code=422)
@@ -157,7 +161,7 @@ async def upload_reference(
 @router.post("/references/mannequin", response_model=None)
 async def create_mannequin(
     request: Request, label: Annotated[str, Form()] = "",
-    description: Annotated[str, Form()] = "",
+    description: Annotated[str, Form()] = "", gender: Annotated[str, Form()] = "",
 ) -> Response:  # fmt: skip
     pool, cipher = request.app.state.pool, request.app.state.secret_cipher
 
@@ -165,7 +169,9 @@ async def create_mannequin(
         return await resolve_client(pool, cipher, settings)
 
     try:
-        await resolve_create_mannequin(pool, _store(request), client_for, label, description)
+        await resolve_create_mannequin(
+            pool, _store(request), client_for, label, description, gender
+        )
     except (MannequinError, InvalidImageError) as exc:
         return await _references_page(request, error=str(exc), status_code=422)
     return RedirectResponse("/references", status_code=303)
@@ -181,6 +187,18 @@ async def delete_reference(request: Request, reference_id: int) -> Response:
         return await _references_page(request, error=str(exc), status_code=409)
     if not found:
         raise HTTPException(status_code=404)
+    return RedirectResponse("/references", status_code=303)
+
+
+@router.post("/references/{reference_id}/gender", response_model=None)
+async def set_reference_gender(
+    request: Request, reference_id: int, gender: Annotated[str, Form()] = ""
+) -> Response:
+    if gender not in GENDERS:
+        return await _references_page(request, error="Genre : femme ou homme.", status_code=422)
+    async with request.app.state.pool.acquire() as conn:
+        if not await repo.db_set_reference_gender(conn, reference_id, gender):
+            raise HTTPException(status_code=404)
     return RedirectResponse("/references", status_code=303)
 
 
