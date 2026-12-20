@@ -8,6 +8,7 @@ La validation ne modifie jamais la candidate, et n'empêche jamais de l'enregist
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from typing import Any
@@ -182,3 +183,100 @@ async def db_set_rule_enabled(conn: repo._Conn, rule_id: int, enabled: bool) -> 
         "UPDATE validation_rules SET enabled = $2 WHERE id = $1 RETURNING 1", rule_id, enabled
     )
     return done is not None
+
+
+# Paramètres acceptés par type d'évaluateur. Vérifiés À L'ÉCRITURE (outil MCP) : une
+# règle mal paramétrée est refusée en nommant l'erreur, au lieu d'être enregistrée puis
+# rendue comme « règle mal configurée » sur chaque fiche.
+RULE_PARAMS: dict[str, dict[str, str]] = {
+    "field_required": {"field": "champ obligatoire : " + ", ".join(REQUIRABLE_FIELDS)},
+    "min_photos": {"min": "nombre minimal de photos, entier de 0 à 50 (défaut 1)"},
+    "link_size_and_europe": {},
+}
+RULE_EDITABLE = ("message", "params", "position")
+_CODE_RE = re.compile(r"^[a-z0-9_]{1,60}$")
+
+
+def check_rule_params(kind: str, params: object) -> dict[str, Any]:
+    if kind not in RULE_PARAMS:
+        raise RuleConfigError(
+            f"type inconnu : {kind!r} ; types possibles : {', '.join(RULE_KINDS)}"
+        )
+    if not isinstance(params, dict):
+        raise RuleConfigError("« params » doit être un objet")
+    unknown = sorted(set(params) - set(RULE_PARAMS[kind]))
+    if unknown:
+        raise RuleConfigError(f"paramètre(s) inconnu(s) pour {kind} : {', '.join(unknown)}")
+    if kind == "field_required" and params.get("field") not in REQUIRABLE_FIELDS:
+        raise RuleConfigError("« field » : " + RULE_PARAMS[kind]["field"])
+    if kind == "min_photos" and "min" in params:
+        value = params["min"]
+        if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value <= 50:
+            raise RuleConfigError("« min » : entier de 0 à 50 attendu")
+    return params
+
+
+def _message(raw: object) -> str:
+    text = raw.strip() if isinstance(raw, str) else ""
+    if not 1 <= len(text) <= 500:
+        raise RuleConfigError("« message » : texte de 1 à 500 caractères attendu")
+    return text
+
+
+def _position(raw: object) -> int:
+    if isinstance(raw, bool) or not isinstance(raw, int) or not 0 <= raw <= 100000:
+        raise RuleConfigError("« position » : entier de 0 à 100000 attendu")
+    return raw
+
+
+async def resolve_create_rule(
+    pool: asyncpg.Pool, code: object, kind: str, params: object, message: object,
+    position: object | None,
+) -> dict[str, Any]:  # fmt: skip
+    if not isinstance(code, str) or not _CODE_RE.fullmatch(code):
+        raise RuleConfigError("« code » : minuscules, chiffres et _, 60 caractères au plus")
+    clean = check_rule_params(kind, params)
+    text = _message(message)
+    pos = None if position is None else _position(position)
+    try:
+        row = await pool.fetchrow(
+            "INSERT INTO validation_rules (code, kind, params, message, position)"
+            " VALUES ($1, $2, $3::jsonb, $4,"
+            " coalesce($5, (SELECT coalesce(max(position), 0) + 10 FROM validation_rules)))"
+            " RETURNING *",
+            code, kind, json.dumps(clean), text, pos,
+        )  # fmt: skip
+    except asyncpg.UniqueViolationError:
+        raise RuleConfigError(f"le code « {code} » est déjà pris") from None
+    if row is None:  # INSERT ... RETURNING rend toujours la ligne écrite
+        raise RuntimeError("règle introuvable après écriture")
+    log.info("regle_creee", code=code, type=kind)
+    return {**dict(row), "params": _params(row["params"])}
+
+
+async def resolve_update_rule(
+    pool: asyncpg.Pool, rule_id: int, field: str, value: object
+) -> dict[str, Any] | None:
+    """Modifie UN champ d'une règle ; rend la règle, ou None si elle n'existe pas."""
+    if field not in RULE_EDITABLE:
+        raise RuleConfigError(f"champ inconnu ; champs possibles : {', '.join(RULE_EDITABLE)}")
+    async with pool.acquire() as conn, conn.transaction():
+        kind = await conn.fetchval(
+            "SELECT kind FROM validation_rules WHERE id = $1 FOR UPDATE", rule_id
+        )
+        if kind is None:
+            return None
+        if field == "params":
+            stored: object = json.dumps(check_rule_params(kind, value))
+        elif field == "message":
+            stored = _message(value)
+        else:
+            stored = _position(value)
+        cast = "::jsonb" if field == "params" else ""
+        # Nom de colonne issu de RULE_EDITABLE (liste blanche), jamais de la requête.
+        row = await conn.fetchrow(
+            f"UPDATE validation_rules SET {field} = $2{cast} WHERE id = $1 RETURNING *",  # noqa: S608
+            rule_id, stored,
+        )  # fmt: skip
+    log.info("regle_modifiee", regle=rule_id, champ=field)
+    return {**dict(row), "params": _params(row["params"])} if row else None

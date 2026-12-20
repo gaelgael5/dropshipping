@@ -135,6 +135,21 @@ async def test_full_oauth_flow_then_mcp_call_then_refresh(client: httpx.AsyncCli
         "list_reading_configs",
         "get_reading_config",
         "relaunch_page_analysis",
+        "list_categories",
+        "create_category",
+        "update_category_field",
+        "move_category",
+        "set_category_platform_mapping",
+        "remove_category_platform_mapping",
+        "delete_category",
+        "list_validation_rules",
+        "create_validation_rule",
+        "update_validation_rule",
+        "set_validation_rule_enabled",
+        "list_platforms",
+        "create_platform",
+        "update_platform_field",
+        "delete_platform",
     }
     refresh = {"grant_type": "refresh_token", "refresh_token": tokens["refresh_token"]}
     refresh["client_id"] = client_id

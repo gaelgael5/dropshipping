@@ -53,12 +53,19 @@ async def test_tools_list_has_write_tools_without_publish_or_delete(ctx: ToolCon
         "get_photo_upload_url",
         "validate_candidate",
     } <= names
-    assert not any(w in n for n in names for w in ("publish", "delete", "remove"))
+    assert not any("publish" in n for n in names)
+    # Suppressions autorisées par Gael le 20 décembre 2026, et SEULEMENT celles-ci
+    # (catégorie vide, plateforme inutilisée, correspondance) : toute autre est une
+    # nouvelle décision, qui doit casser ce test.
+    deleting = {n for n in names if any(w in n for w in ("delete", "remove"))}
+    assert deleting == {"delete_category", "delete_platform", "remove_category_platform_mapping"}
     for tool in reply["result"]["tools"]:  # type: ignore[index]
         # Aucun argument ne peut porter un binaire : que des entiers et des chaînes courtes.
         for prop in tool["inputSchema"]["properties"].values():
             # Le paramétrage de lecture est un objet JSON : jamais une image encodée.
-            assert prop.get("type") in ("integer", "string", "object", "array")
+            kinds = prop.get("type")
+            kinds = kinds if isinstance(kinds, list) else [kinds]
+            assert set(kinds) <= {"integer", "string", "object", "array", "boolean", "null"}
             assert "contentEncoding" not in prop
 
 

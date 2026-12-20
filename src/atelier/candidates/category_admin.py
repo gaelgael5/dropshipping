@@ -129,3 +129,23 @@ async def resolve_update_category(
         category_id, *values.values(),
     )  # fmt: skip
     log.info("categorie_modifiee", category_id=category_id)
+
+
+async def resolve_update_category_field(
+    pool: asyncpg.Pool, category_id: int, field: str, raw: str
+) -> object:
+    """Modifie UN champ d'une catégorie (outil MCP) ; rend la valeur enregistrée."""
+    if field not in FORM_FIELDS:
+        raise FieldValueError(f"champ inconnu ; champs possibles : {', '.join(FORM_FIELDS)}")
+    spec = CATEGORY_FIELDS[field]
+    value = spec.parse("0" if field == "position" and not raw.strip() else raw)
+    # Nom de colonne issu de CATEGORY_FIELDS (liste blanche), jamais de la requête.
+    done = await pool.fetchval(
+        f"UPDATE categories SET {spec.column} = $2, updated_at = now()"  # noqa: S608
+        " WHERE id = $1 RETURNING 1",
+        category_id, value,
+    )  # fmt: skip
+    if done is None:
+        raise cats.CategoryNotFoundError(category_id)
+    log.info("categorie_modifiee", category_id=category_id, champ=field)
+    return value
