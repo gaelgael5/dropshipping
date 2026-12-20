@@ -33,9 +33,13 @@ INSTRUCTIONS = (
     " catégories (list_categories, create_category, update_category_field, move_category,"
     " correspondances vers les plateformes), règles de validation (list_validation_rules,"
     " create/update_validation_rule, set_validation_rule_enabled) et plateformes"
-    " (list_platforms, create_platform, update_platform_field). Seules trois suppressions"
-    " existent, avec garde-fous : delete_category (catégorie vide), delete_platform"
-    " (plateforme inutilisée), remove_category_platform_mapping."
+    " (list_platforms, create_platform, update_platform_field). Prompts de complétion de"
+    " la fiche : list_prompts, get_prompt, create_prompt, add_prompt_version,"
+    " activate_prompt_version, rename_prompt, set_site_prompt, test_completion_prompt"
+    " (sans écrire), relaunch_completion. Seules quatre suppressions existent, avec"
+    " garde-fous : delete_category (catégorie vide), delete_platform (plateforme"
+    " inutilisée), delete_prompt (prompt associé à aucun site),"
+    " remove_category_platform_mapping."
 )
 
 
