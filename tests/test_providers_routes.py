@@ -51,7 +51,7 @@ async def _store_key(
 
 def _form(**over: str) -> dict[str, str]:
     base = {"name": "openai_bis", "kind": "openai", "label": "OpenAI — second compte",
-            "secret_ref": "ia/openai_bis_key", "text_model": "gpt-5-mini",
+            "secret_ref": "openai/openai_bis_key", "text_model": "gpt-5-mini",
             "image_model": "gpt-image-1.5"}  # fmt: skip
     return {**base, **over}
 
@@ -93,7 +93,7 @@ async def test_add_then_edit_then_delete(
     assert added.status_code == 204 and added.headers["hx-redirect"] == "/providers"
     assert "OpenAI — second compte" in (await app_client.get("/providers")).text
     form = (await app_client.get("/providers/openai_bis/edit")).text
-    assert 'value="gpt-5-mini"' in form and "ia/openai_bis_key (absente du coffre)" in form
+    assert 'value="gpt-5-mini"' in form and "openai/openai_bis_key (absente du coffre)" in form
     edited = await app_client.post(
         "/providers/openai_bis", data=_form(label="Renommé", text_model="gpt-x")
     )
@@ -170,7 +170,7 @@ async def test_check_with_valid_key_records_success(
 async def test_second_openai_config_uses_openai_client(
     app_client: httpx.AsyncClient, migrated_pool: asyncpg.Pool
 ) -> None:
-    await _store_key(app_client, migrated_pool, "openai_bis_key", category="ia")
+    await _store_key(app_client, migrated_pool, "openai_bis_key", category="openai")
     await app_client.post("/providers", data=_form())
     hosts: list[str] = []
 
@@ -184,7 +184,7 @@ async def test_second_openai_config_uses_openai_client(
     assert KEY not in reply.text
 
 
-async def test_secret_created_from_provider_popup_is_selected_without_leaving_it(
+async def test_secret_created_from_provider_popup_goes_to_the_provider_category(
     app_client: httpx.AsyncClient, migrated_pool: asyncpg.Pool
 ) -> None:
     form = (await app_client.get("/providers/new")).text
@@ -192,34 +192,46 @@ async def test_secret_created_from_provider_popup_is_selected_without_leaving_it
     # Les champs de la clef ne partent jamais avec l'enregistrement du fournisseur.
     assert 'name="s_value" form="p-secret-detached"' in form
     secret = "sk-ds-Zq81xx"
-    created = await app_client.post("/providers/secret", data={
-        "s_category": "new", "s_new_category": "ia", "s_name": "deepseek", "s_value": secret,
-    })  # fmt: skip
-    assert created.status_code == 200 and created.headers["cache-control"] == "no-store"
-    assert '<option value="ia/deepseek" selected>' in created.text
-    assert (
-        secret not in created.text and "hidden" in created.text.split('id="p-secret-new"')[1][:80]
+    created = await app_client.post(
+        "/providers/secret", data={"kind": "deepseek", "s_name": "api_key", "s_value": secret}
     )
-    stored = await migrated_pool.fetchval("SELECT ciphertext FROM secrets WHERE name = 'deepseek'")
+    assert created.status_code == 200 and created.headers["cache-control"] == "no-store"
+    assert 'value="deepseek/api_key" data-kind="deepseek" selected>' in created.text
+    assert secret not in created.text
+    stored = await migrated_pool.fetchval("SELECT ciphertext FROM secrets WHERE name = 'api_key'")
     assert stored is not None and secret.encode() not in bytes(stored)
-    category = await migrated_pool.fetchval("SELECT id FROM secret_categories WHERE slug = 'ia'")
-    second = await app_client.post("/providers/secret", data={
-        "s_category": str(category), "s_name": "openai", "s_value": "sk-o",
-    })  # fmt: skip
-    assert '<option value="ia/openai" selected>' in second.text
+    # Les clefs des autres fournisseurs restent masquées dans la liste.
+    await app_client.post(
+        "/providers/secret", data={"kind": "openai", "s_name": "api_key", "s_value": "sk-o"}
+    )
+    listed = (await app_client.post(
+        "/providers/secret", data={"kind": "deepseek", "s_name": "second", "s_value": "sk-2"}
+    )).text  # fmt: skip
+    assert 'value="openai/api_key" data-kind="openai" hidden' in listed
+
+
+async def test_popup_creates_and_associates_the_category_when_missing(
+    app_client: httpx.AsyncClient, migrated_pool: asyncpg.Pool
+) -> None:
+    await migrated_pool.execute("DELETE FROM secret_categories WHERE slug = 'deepseek'")
+    created = await app_client.post(
+        "/providers/secret", data={"kind": "deepseek", "s_name": "api_key", "s_value": "sk"}
+    )
+    assert 'value="deepseek/api_key"' in created.text
+    kind = await migrated_pool.fetchval(
+        "SELECT provider_kind FROM secret_categories WHERE slug = 'deepseek'"
+    )
+    assert kind == "deepseek"
 
 
 @pytest.mark.parametrize(
     ("data", "why"),
     [
-        ({"s_category": "new", "s_new_category": "ia", "s_name": "Pas Bon", "s_value": "x"},
-         "nom du secret"),
-        ({"s_category": "new", "s_new_category": "ia", "s_name": "k", "s_value": ""}, "vide"),
-        ({"s_category": "new", "s_new_category": "", "s_name": "k", "s_value": "x"}, "catégorie"),
-        ({"s_category": "999", "s_name": "k", "s_value": "x"}, "introuvable"),
-        ({"s_category": "abc", "s_name": "k", "s_value": "x"}, "invalide"),
+        ({"kind": "deepseek", "s_name": "Pas Bon", "s_value": "x"}, "nom du secret"),
+        ({"kind": "deepseek", "s_name": "k", "s_value": ""}, "vide"),
+        ({"kind": "inconnu", "s_name": "k", "s_value": "x"}, "type de fournisseur"),
     ],
-)  # fmt: skip
+)
 async def test_secret_popup_errors_stay_open_and_never_echo_the_value(
     app_client: httpx.AsyncClient, data: dict[str, str], why: str
 ) -> None:
@@ -231,23 +243,64 @@ async def test_secret_popup_errors_stay_open_and_never_echo_the_value(
     assert "hidden" not in reply.text.split('id="p-secret-new"')[1][:60]
 
 
-async def test_one_secret_category_per_provider_and_popup_defaults_to_it(
+async def test_category_is_tied_to_one_provider_and_key_elsewhere_is_refused(
     app_client: httpx.AsyncClient, migrated_pool: asyncpg.Pool
 ) -> None:
-    slugs = {r["slug"] for r in await migrated_pool.fetch("SELECT slug FROM secret_categories")}
-    assert {"gemini", "openai", "deepseek"} <= slugs
-    # Fournisseurs créés d'office sans clef enregistrée : rangés sous leur catégorie.
-    refs = dict(await migrated_pool.fetch("SELECT name, secret_ref FROM ai_providers"))
-    assert refs == {"gemini": "gemini/api_key", "openai": "openai/api_key"}
-    form = (await app_client.get("/providers/new")).text
-    gemini_id = await migrated_pool.fetchval(
-        "SELECT id FROM secret_categories WHERE slug = 'gemini'"
+    kinds = dict(await migrated_pool.fetch(
+        "SELECT slug, provider_kind FROM secret_categories WHERE provider_kind IS NOT NULL"
+    ))  # fmt: skip
+    assert kinds == {"gemini": "gemini", "openai": "openai", "deepseek": "deepseek"}
+    dialog = (await app_client.get("/secrets/categories")).text
+    assert 'name="provider_kind"' in dialog and "DeepSeek" in dialog
+    ia = await migrated_pool.fetchval("SELECT id FROM secret_categories WHERE slug = 'ia'")
+    refused = await app_client.post(f"/secrets/categories/{ia}/provider",
+                                    data={"provider_kind": "openai"})  # fmt: skip
+    assert refused.status_code == 422 and "déjà associé" in refused.text
+    # Une clef OpenAI rangée hors de la catégorie « openai » est refusée.
+    bad = await app_client.post("/providers", data=_form(secret_ref="ia/openai_bis_key"))
+    assert "catégorie « openai »" in bad.text
+    assert (
+        await migrated_pool.fetchval("SELECT count(*) FROM ai_providers WHERE name = 'openai_bis'")
+        == 0
     )
-    assert f'<option value="{gemini_id}" data-slug="gemini" selected>' in form
-    assert 'value="api_key"' in form
-    created = await app_client.post("/providers/secret", data={
-        "kind": "deepseek", "s_category": str(await migrated_pool.fetchval(
-            "SELECT id FROM secret_categories WHERE slug = 'deepseek'")),
-        "s_name": "api_key", "s_value": "sk-ds-1",
-    })  # fmt: skip
-    assert '<option value="deepseek/api_key" selected>' in created.text
+    # Retirer l'association rend la catégorie libre.
+    openai = await migrated_pool.fetchval("SELECT id FROM secret_categories WHERE slug = 'openai'")
+    assert (await app_client.post(f"/secrets/categories/{openai}/provider",
+                                  data={"provider_kind": ""})).status_code == 303  # fmt: skip
+    assert (await app_client.post(f"/secrets/categories/{ia}/provider",
+                                  data={"provider_kind": "openai"})).status_code == 303  # fmt: skip
+
+
+async def test_dedicated_categories_screen_with_provider_listbox_and_other(
+    app_client: httpx.AsyncClient, migrated_pool: asyncpg.Pool
+) -> None:
+    page = (await app_client.get("/secrets/categories")).text
+    assert "<h1>Catégories de secrets</h1>" in page and ">Autre</option>" in page
+    assert 'href="/secrets/categories"' in (await app_client.get("/secrets")).text
+    # Catégorie personnalisée (« Autre ») puis catégorie d'un fournisseur déjà pris.
+    created = await app_client.post(
+        "/secrets/categories", data={"label": "Transport", "slug": "transport", "provider_kind": ""}
+    )
+    assert created.status_code == 303 and created.headers["location"] == "/secrets/categories"
+    taken = await app_client.post(
+        "/secrets/categories",
+        data={"label": "DS bis", "slug": "ds_bis", "provider_kind": "deepseek"},
+    )
+    assert taken.status_code == 422 and "déjà associé" in taken.text
+    assert (
+        await migrated_pool.fetchval("SELECT count(*) FROM secret_categories WHERE slug = 'ds_bis'")
+        == 0
+    )
+    # Libérer DeepSeek (« Autre ») puis créer sa catégorie dédiée.
+    ds = await migrated_pool.fetchval("SELECT id FROM secret_categories WHERE slug = 'deepseek'")
+    await app_client.post(f"/secrets/categories/{ds}/provider", data={"provider_kind": ""})
+    await app_client.post(
+        "/secrets/categories",
+        data={"label": "DS bis", "slug": "ds_bis", "provider_kind": "deepseek"},
+    )
+    assert (
+        await migrated_pool.fetchval(
+            "SELECT provider_kind FROM secret_categories WHERE slug = 'ds_bis'"
+        )
+        == "deepseek"
+    )

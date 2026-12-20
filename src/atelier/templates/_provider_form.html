@@ -38,12 +38,12 @@
   <script>
     document.getElementById("p-kind").addEventListener("change", (e) => {
       const opt = e.target.selectedOptions[0];
-      // La clef proposée se range dans la catégorie du fournisseur choisi.
-      const cat = document.getElementById("s-cat");
-      const match = cat && [...cat.options].find((o) => o.dataset.slug === e.target.value);
-      if (cat) { cat.value = match ? match.value : "new"; }
-      const newCat = document.getElementById("s-new-cat");
-      if (newCat) { newCat.value = e.target.value; }
+      // Seules les clefs de la catégorie associée au type choisi restent proposées.
+      const ref = document.getElementById("p-ref");
+      for (const o of ref.options) {
+        if (o.dataset.kind !== undefined) { o.hidden = o.dataset.kind !== e.target.value; }
+      }
+      if (ref.selectedOptions[0] && ref.selectedOptions[0].hidden) { ref.value = ""; }
       const link = document.getElementById("p-keypage");
       link.href = opt.dataset.keypage;
       link.textContent = opt.dataset.keypage;

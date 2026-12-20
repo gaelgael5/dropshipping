@@ -61,7 +61,7 @@ async def test_deepseek_never_generates_images() -> None:
 async def test_deepseek_provider_is_text_only(migrated_pool: asyncpg.Pool) -> None:
     pool = migrated_pool
     await registry.resolve_create_provider(
-        pool, "deepseek", "deepseek", "DeepSeek", "ia/deepseek", "deepseek-flash", ""
+        pool, "deepseek", "deepseek", "DeepSeek", "deepseek/api_key", "deepseek-flash", ""
     )
     async with pool.acquire() as conn:
         saved = await registry.db_get_provider(conn, "deepseek")
@@ -74,7 +74,7 @@ async def test_deepseek_provider_is_text_only(migrated_pool: asyncpg.Pool) -> No
             await db_set_order(conn, "image", "gemini", "deepseek")
     with pytest.raises(registry.ProviderInputError, match="laissez le modèle image vide"):
         await registry.resolve_create_provider(
-            pool, "deepseek2", "deepseek", "DS", "ia/deepseek", "deepseek-flash", "img"
+            pool, "deepseek2", "deepseek", "DS", "deepseek/api_key", "deepseek-flash", "img"
         )
     with pytest.raises(registry.ProviderInputError, match="modèle invalide"):
         await registry.resolve_create_provider(
@@ -88,14 +88,12 @@ async def test_check_connection_of_text_only_provider_checks_only_text(
     pool = migrated_pool
     cipher = SecretCipher(bytes.fromhex("ab" * 32))
     await registry.resolve_create_provider(
-        pool, "deepseek", "deepseek", "DeepSeek", "ia/deepseek", "deepseek-flash", ""
+        pool, "deepseek", "deepseek", "DeepSeek", "deepseek/api_key", "deepseek-flash", ""
     )
     from atelier.vault import service as vault
 
-    category = await pool.fetchval("SELECT id FROM secret_categories WHERE slug = 'ia'")
-    if category is None:
-        category = await vault.resolve_create_category(pool, "ia", "IA")
-    await vault.resolve_add_secret(pool, cipher, category, "deepseek", KEY)
+    category = await pool.fetchval("SELECT id FROM secret_categories WHERE slug = 'deepseek'")
+    await vault.resolve_add_secret(pool, cipher, category, "api_key", KEY)
     async with pool.acquire() as conn:
         settings = await registry.db_get_provider(conn, "deepseek")
     assert settings is not None

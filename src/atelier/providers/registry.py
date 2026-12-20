@@ -108,6 +108,24 @@ def _clean(
     return kind, label, secret_ref, text_model, image_model or None
 
 
+async def _db_check_ref_category(pool: asyncpg.Pool, kind: str, secret_ref: str) -> None:
+    """La clef doit être rangée dans la catégorie associée au type de fournisseur.
+
+    Décision de Gael (20 décembre 2026) : une catégorie de secrets par fournisseur.
+    Repli volontaire : si aucune catégorie n'est encore associée à ce type, la clef est
+    acceptée où qu'elle soit (sinon aucun fournisseur ne pourrait être créé avant
+    d'avoir réglé les catégories).
+    """
+    expected = await pool.fetchval(
+        "SELECT slug FROM secret_categories WHERE provider_kind = $1", kind
+    )
+    if expected and secret_ref.split("/", 1)[0] != expected:
+        raise ProviderInputError(
+            f"la clef d'un fournisseur {KINDS.get(kind, kind)} doit être rangée dans la"
+            f" catégorie « {expected} » du coffre"
+        )
+
+
 async def resolve_create_provider(
     pool: asyncpg.Pool, name: str, kind: str, label: str, secret_ref: str,
     text_model: str, image_model: str,
@@ -119,6 +137,7 @@ async def resolve_create_provider(
             " en commençant par une lettre"
         )
     values = _clean(kind, label, secret_ref, text_model, image_model)
+    await _db_check_ref_category(pool, kind, secret_ref.strip())
     try:
         await pool.execute(
             "INSERT INTO ai_providers (name, kind, label, secret_ref, text_model, image_model)"
@@ -136,6 +155,7 @@ async def resolve_update_provider(
     text_model: str, image_model: str,
 ) -> bool:  # fmt: skip
     values = _clean(kind, label, secret_ref, text_model, image_model)
+    await _db_check_ref_category(pool, kind, secret_ref.strip())
     # Le résultat du dernier test est effacé : il portait sur l'ancienne configuration.
     done = await pool.fetchval(
         "UPDATE ai_providers SET kind = $2, label = $3, secret_ref = $4, text_model = $5,"

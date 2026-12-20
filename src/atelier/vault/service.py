@@ -40,6 +40,7 @@ class SecretInfo:
     updated_at: datetime
     last_used_at: datetime | None
     category_label: str
+    provider_kind: str | None = None  # type de fournisseur associé à la catégorie
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,7 @@ class CategoryInfo:
     label: str
     description: str | None
     secret_count: int
+    provider_kind: str | None = None
 
 
 def _label(raw: str) -> str:
@@ -80,7 +82,7 @@ def _check(pattern: re.Pattern[str], raw: str, what: str) -> str:
 
 _SELECT_VAULT_ROWS = (
     "SELECT s.id, s.category_id, c.slug || '/' || s.name AS ref, s.name, s.description,"
-    " s.updated_at, s.last_used_at, c.label AS category_label"
+    " s.updated_at, s.last_used_at, c.label AS category_label, c.provider_kind"
     " FROM secrets s JOIN secret_categories c ON c.id = s.category_id"
 )
 
@@ -97,7 +99,8 @@ async def db_get_secret(conn: repo._Conn, secret_id: int) -> SecretInfo | None:
 
 async def db_list_categories(conn: repo._Conn) -> list[CategoryInfo]:
     rows = await conn.fetch(
-        "SELECT c.id, c.slug, c.label, c.description, count(s.id) AS secret_count"
+        "SELECT c.id, c.slug, c.label, c.description, count(s.id) AS secret_count,"
+        " c.provider_kind"
         " FROM secret_categories c LEFT JOIN secrets s ON s.category_id = c.id"
         " GROUP BY c.id ORDER BY c.position, c.label, c.id"
     )
@@ -116,6 +119,32 @@ async def resolve_create_category(pool: asyncpg.Pool, slug: str, label: str) -> 
         raise VaultError(f"la catégorie « {clean_slug} » existe déjà") from None
     log.info("categorie_secret_creee", categorie=clean_slug)
     return int(new_id)
+
+
+async def resolve_set_category_provider(
+    pool: asyncpg.Pool, category_id: int, kind: str | None
+) -> None:
+    """Associe la catégorie à un type de fournisseur (None : aucune association)."""
+    try:
+        done = await pool.fetchval(
+            "UPDATE secret_categories SET provider_kind = $2 WHERE id = $1 RETURNING 1",
+            category_id, kind,
+        )  # fmt: skip
+    except asyncpg.UniqueViolationError:
+        owner = await pool.fetchval(
+            "SELECT slug FROM secret_categories WHERE provider_kind = $1", kind
+        )
+        raise VaultError(f"ce fournisseur est déjà associé à la catégorie « {owner} »") from None
+    except asyncpg.CheckViolationError:
+        raise VaultError(f"type de fournisseur inconnu : {kind}") from None
+    if done is None:
+        raise VaultNotFoundError(category_id)
+    log.info("categorie_secret_fournisseur", categorie=category_id, fournisseur=kind)
+
+
+async def db_category_for_kind(conn: repo._Conn, kind: str) -> CategoryInfo | None:
+    rows = [c for c in await db_list_categories(conn) if c.provider_kind == kind]
+    return rows[0] if rows else None
 
 
 async def resolve_rename_category(pool: asyncpg.Pool, category_id: int, label: str) -> None:

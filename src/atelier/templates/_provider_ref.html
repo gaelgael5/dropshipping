@@ -1,28 +1,22 @@
-{# Liste des clefs du coffre, et création d'une clef SANS quitter la fenêtre du
-   fournisseur (demande de Gael du 20 décembre 2026). Les champs de création portent
-   form="p-secret-detached" (formulaire inexistant) : ils ne partent JAMAIS avec
-   l'enregistrement du fournisseur, seulement avec le bouton « Enregistrer la clef »
-   (hx-include). La valeur de la clef ne transite ainsi que par sa propre requête. #}
+{# Clefs du coffre, filtrées sur la catégorie ASSOCIÉE au type de fournisseur (une
+   catégorie par fournisseur, demande de Gael du 20 décembre 2026), et création d'une
+   clef sans quitter la fenêtre. Les champs de création portent form="p-secret-detached"
+   (formulaire inexistant) : ils ne partent JAMAIS avec l'enregistrement du fournisseur,
+   seulement avec « Enregistrer la clef » (hx-include). #}
 <div id="p-ref-wrap">
   <div class="select-plus">
     <select id="p-ref" name="secret_ref" required>
-      <option value="">— Choisir un secret —</option>
-      {% if cur_ref and cur_ref not in refs %}<option value="{{ cur_ref }}" selected>{{ cur_ref }} (absente du coffre)</option>{% endif %}
-      {% for ref in refs %}<option value="{{ ref }}"{% if ref == cur_ref %} selected{% endif %}>{{ ref }}</option>{% endfor %}
+      <option value="">— Choisir une clef —</option>
+      {% if cur_ref and cur_ref not in secrets|map(attribute='ref')|list %}<option value="{{ cur_ref }}" selected>{{ cur_ref }} (absente du coffre)</option>{% endif %}
+      {% for s in secrets %}<option value="{{ s.ref }}" data-kind="{{ s.provider_kind or '' }}"{% if s.provider_kind != kind %} hidden{% endif %}{% if s.ref == cur_ref %} selected{% endif %}>{{ s.ref }}</option>{% endfor %}
     </select>
     <button type="button" class="secondary" title="Nouvelle clef" aria-label="Créer une nouvelle clef"
             onclick="const b = document.getElementById('p-secret-new'); b.hidden = !b.hidden;">+</button>
   </div>
+  <p class="hint" id="p-ref-hint">Seules les clefs de la catégorie associée à ce fournisseur sont proposées.</p>
   <div id="p-secret-new" class="inline-box" {% if not secret_open %}hidden{% endif %}>
     {% if secret_error %}<p class="msg msg-error" role="alert">{{ secret_error }}</p>{% endif %}
-    <label for="s-cat">Catégorie</label>
-    <select id="s-cat" name="s_category" form="p-secret-detached">
-      {# Par défaut, la catégorie du type de fournisseur (une catégorie par fournisseur). #}
-      {% for c in secret_categories %}<option value="{{ c.id }}" data-slug="{{ c.slug }}"{% if secret_values.get('s_category') == c.id|string or (not secret_values.get('s_category') and c.slug == kind) %} selected{% endif %}>{{ c.label }} ({{ c.slug }})</option>{% endfor %}
-      <option value="new"{% if secret_values.get('s_category') == 'new' or (not secret_values.get('s_category') and kind not in secret_categories|map(attribute='slug')|list) %} selected{% endif %}>+ nouvelle catégorie…</option>
-    </select>
-    <input id="s-new-cat" name="s_new_category" form="p-secret-detached" maxlength="40" placeholder="nouvelle catégorie (ex. deepseek)"
-           value="{{ secret_values.get('s_new_category', kind or '') }}" aria-label="Identifiant de la nouvelle catégorie">
+    <p class="small muted">La clef est rangée dans la catégorie de ce fournisseur (créée au besoin).</p>
     <label for="s-name">Nom de la clef</label>
     <input id="s-name" name="s_name" form="p-secret-detached" maxlength="64" placeholder="api_key"
            value="{{ secret_values.get('s_name', 'api_key') }}">

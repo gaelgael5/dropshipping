@@ -28,9 +28,9 @@ async def _secret_refs(request: Request) -> list[str]:
         return [s.ref for s in await vault.db_list_secrets(conn)]
 
 
-async def _secret_categories(request: Request) -> list[vault.CategoryInfo]:
+async def _secrets(request: Request) -> list[vault.SecretInfo]:
     async with request.app.state.pool.acquire() as conn:
-        return await vault.db_list_categories(conn)
+        return await vault.db_list_secrets(conn)
 
 
 async def _ref_block(
@@ -38,8 +38,7 @@ async def _ref_block(
     values: dict[str, str] | None = None, kind: str = "",
 ) -> HTMLResponse:  # fmt: skip
     context = {
-        "refs": await _secret_refs(request), "cur_ref": cur_ref, "kind": kind,
-        "secret_categories": await _secret_categories(request),
+        "secrets": await _secrets(request), "cur_ref": cur_ref, "kind": kind,
         "secret_open": error is not None, "secret_error": error,
         # La valeur de la clef n'est JAMAIS renvoyée dans la page, même en erreur.
         "secret_values": {k: v for k, v in (values or {}).items() if k != "s_value"},
@@ -49,29 +48,27 @@ async def _ref_block(
 
 @router.post("/providers/secret")
 async def add_secret_from_provider_form(
-    request: Request, s_category: FormStr = "", s_new_category: FormStr = "",
-    s_name: FormStr = "", s_value: FormStr = "", kind: FormStr = "",
+    request: Request, s_name: FormStr = "", s_value: FormStr = "", kind: FormStr = ""
 ) -> HTMLResponse:  # fmt: skip
-    """Crée une clef dans le coffre depuis la fenêtre du fournisseur, et la sélectionne."""
+    """Crée une clef dans la catégorie du fournisseur choisi, et la sélectionne."""
     pool, cipher = request.app.state.pool, request.app.state.secret_cipher
-    values = {"s_category": s_category, "s_new_category": s_new_category, "s_name": s_name}
+    values = {"s_name": s_name}
+    if kind not in registry.KINDS:
+        return await _ref_block(request, error="Choisissez d'abord le type de fournisseur.",
+                                values=values, kind=kind)  # fmt: skip
     try:
-        if s_category == "new" or not s_category:
-            slug = s_new_category.strip()
-            # Catégorie déjà présente sous ce nom : on la réutilise plutôt que de refuser.
-            existing = await pool.fetchval("SELECT id FROM secret_categories WHERE slug = $1", slug)
-            category_id = existing or await vault.resolve_create_category(pool, slug, slug)
-        elif s_category.isdigit():
-            category_id = int(s_category)
+        async with pool.acquire() as conn:
+            category = await vault.db_category_for_kind(conn, kind)
+        if category is None:
+            # Première clef de ce type : sa catégorie est créée et associée au type.
+            category_id = await vault.resolve_create_category(pool, kind, registry.KINDS[kind])
+            await vault.resolve_set_category_provider(pool, category_id, kind)
+            slug = kind
         else:
-            raise vault.VaultError("catégorie invalide")
+            category_id, slug = category.id, category.slug
         await vault.resolve_add_secret(pool, cipher, category_id, s_name, s_value)
     except vault.VaultError as exc:
         return await _ref_block(request, error=_sentence(exc), values=values, kind=kind)
-    except vault.VaultNotFoundError:
-        return await _ref_block(request, error="Catégorie introuvable.", values=values, kind=kind)
-    async with pool.acquire() as conn:
-        slug = await conn.fetchval("SELECT slug FROM secret_categories WHERE id = $1", category_id)
     return await _ref_block(request, cur_ref=f"{slug}/{s_name.strip()}", kind=kind)
 
 
@@ -90,9 +87,8 @@ async def _form(
     context = {
         "provider": provider, "error": error, "values": values or {},
         "kinds": registry.KINDS, "defaults": registry.DEFAULT_MODELS,
-        "key_pages": registry.KEY_PAGES, "refs": await _secret_refs(request),
-        "secret_categories": await _secret_categories(request), "secret_values": {},
-        "secret_open": False, "secret_error": None,
+        "key_pages": registry.KEY_PAGES, "secrets": await _secrets(request),
+        "secret_values": {}, "secret_open": False, "secret_error": None,
     }  # fmt: skip
     # 200 même en erreur : HTMX n'insère pas une 4xx, la fenêtre doit garder son message.
     return templates.TemplateResponse(request, "_provider_form.html", context)

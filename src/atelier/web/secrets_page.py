@@ -12,6 +12,7 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from atelier.providers import registry
 from atelier.vault import service as vault
 from atelier.web.templating import templates
 
@@ -139,33 +140,57 @@ async def delete_secret(request: Request, secret_id: int) -> Response:
     return _done()
 
 
-# --- Catégories (fenêtre « Gérer les catégories ») ---------------------------------
+# --- Catégories (écran dédié « Catégories de secrets ») ---------------------------------
 
 
-@router.get("/secrets/categories")
-async def categories_dialog(request: Request) -> HTMLResponse:
+async def _categories_page(
+    request: Request, error: str | None = None, status: int = 200
+) -> HTMLResponse:
     async with request.app.state.pool.acquire() as conn:
         categories = await vault.db_list_categories(conn)
+    context = {"categories": categories, "kinds": registry.KINDS, "error": error}
     return templates.TemplateResponse(
-        request, "_secret_categories.html", {"categories": categories}
+        request, "secret_categories.html", context, status_code=status
     )
 
 
+@router.get("/secrets/categories")
+async def categories_page(request: Request) -> HTMLResponse:
+    return await _categories_page(request)
+
+
 async def _run(request: Request, action: Awaitable[object]) -> Response:
+    # Actions de l'écran des catégories : on y revient, avec le message en cas de refus.
     try:
         await action
     except vault.VaultError as exc:
-        return await _page(request, _sentence(exc), 422)
+        return await _categories_page(request, _sentence(exc), 422)
     except vault.VaultNotFoundError:
         raise HTTPException(status_code=404) from None
-    return RedirectResponse("/secrets", status_code=303)
+    return RedirectResponse("/secrets/categories", status_code=303)
+
+
+async def _create_category(pool: Any, slug: str, label: str, kind: str | None) -> None:
+    # Fournisseur déjà pris : refusé AVANT de créer, pour ne pas laisser une catégorie
+    # créée à moitié (sans le fournisseur demandé).
+    if kind:
+        owner = await pool.fetchval(
+            "SELECT slug FROM secret_categories WHERE provider_kind = $1", kind
+        )
+        if owner:
+            raise vault.VaultError(f"ce fournisseur est déjà associé à la catégorie « {owner} »")
+    category_id = await vault.resolve_create_category(pool, slug, label)
+    if kind:
+        await vault.resolve_set_category_provider(pool, category_id, kind)
 
 
 @router.post("/secrets/categories", response_model=None)
 async def create_category(
-    request: Request, slug: Annotated[str, Form()] = "", label: Annotated[str, Form()] = ""
-) -> Response:
-    return await _run(request, vault.resolve_create_category(request.app.state.pool, slug, label))
+    request: Request, slug: Annotated[str, Form()] = "", label: Annotated[str, Form()] = "",
+    provider_kind: Annotated[str, Form()] = "",
+) -> Response:  # fmt: skip
+    pool = request.app.state.pool
+    return await _run(request, _create_category(pool, slug, label, provider_kind or None))
 
 
 @router.post("/secrets/categories/{category_id}/label", response_model=None)
@@ -174,6 +199,17 @@ async def rename_category(
 ) -> Response:
     pool = request.app.state.pool
     return await _run(request, vault.resolve_rename_category(pool, category_id, label))
+
+
+@router.post("/secrets/categories/{category_id}/provider", response_model=None)
+async def set_category_provider(
+    request: Request, category_id: int, provider_kind: Annotated[str, Form()] = ""
+) -> Response:
+    # Valeur vide = « Autre » : catégorie personnalisée, sans fournisseur.
+    pool = request.app.state.pool
+    return await _run(
+        request, vault.resolve_set_category_provider(pool, category_id, provider_kind or None)
+    )
 
 
 @router.post("/secrets/categories/{category_id}/delete", response_model=None)
