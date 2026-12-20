@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Modèles d'IA — Atelier d'annonces{% endblock %}
+{% block content %}
+<p><a href="/providers">← Fournisseurs</a></p>
+<div class="page-head"><h1>Modèles d'IA</h1></div>
+<p class="muted small">Les modèles proposés dans la fenêtre d'un fournisseur, par type et par usage. Un modèle
+texte qui « lit les images » reçoit les photos modèles lors de la complétion de la fiche. Un modèle utilisé par
+un fournisseur ne peut pas être retiré.</p>
+{% if error %}<p class="msg msg-err" role="alert">{{ error }}</p>{% endif %}
+<div class="table-wrap">
+  <table class="queue-table">
+    <thead><tr><th>Type</th><th>Usage</th><th>Modèle</th><th>Libellé</th><th>Lit les images</th><th class="num">Utilisé par</th><th></th></tr></thead>
+    <tbody>
+    {% for m in models %}
+      <tr id="model-{{ m.id }}">
+        <td>{{ kinds.get(m.kind, m.kind) }}</td><td>{{ m.usage }}</td>
+        <td><code class="small">{{ m.model }}</code></td><td>{{ m.label or "—" }}</td>
+        <td>{% if m.usage == "texte" %}{{ "oui" if m.reads_images else "non" }}{% else %}—{% endif %}</td>
+        <td class="num">{{ m.used_by }}</td>
+        <td>{% if m.used_by == 0 %}
+          <form method="post" action="/providers/models/{{ m.id }}/delete" class="inline"
+                onsubmit="return confirm('Retirer « {{ m.model }} » du catalogue ?')">
+            <button type="submit" class="link-danger">Retirer</button></form>
+        {% else %}<span class="muted small">utilisé</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<h2>Ajouter un modèle</h2>
+<form method="post" action="/providers/models" class="form-row">
+  <select name="kind" aria-label="Type de fournisseur">
+    {% for key, label in kinds.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+  </select>
+  <select name="usage" aria-label="Usage">
+    <option value="texte">texte</option><option value="image">image</option>
+  </select>
+  <input name="model" required maxlength="100" placeholder="identifiant du modèle (ex. gpt-5-mini)" aria-label="Modèle">
+  <input name="label" maxlength="100" placeholder="libellé (facultatif)" aria-label="Libellé">
+  <label class="small"><input type="checkbox" name="reads_images" value="1"> lit les images</label>
+  <button type="submit">Ajouter</button>
+</form>
+<p class="hint">L'identifiant est celui de l'API du fournisseur (sa documentation le donne) ; une faute de frappe
+se voit au premier « Tester la connexion ».</p>
+{% endblock %}

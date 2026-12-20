@@ -94,6 +94,14 @@ async def test_add_then_edit_then_delete(
     assert "OpenAI — second compte" in (await app_client.get("/providers")).text
     form = (await app_client.get("/providers/openai_bis/edit")).text
     assert 'value="gpt-5-mini"' in form and "openai/openai_bis_key (absente du coffre)" in form
+    # Modèle hors catalogue : refusé ; ajouté sur l'écran Modèles, il devient possible.
+    refused = await app_client.post(
+        "/providers/openai_bis", data=_form(label="Renommé", text_model="gpt-x")
+    )
+    assert refused.status_code == 200 and "absent du catalogue" in refused.text
+    await app_client.post(
+        "/providers/models", data={"kind": "openai", "usage": "texte", "model": "gpt-x"}
+    )
     edited = await app_client.post(
         "/providers/openai_bis", data=_form(label="Renommé", text_model="gpt-x")
     )
@@ -159,7 +167,13 @@ async def test_check_with_valid_key_records_success(
     )
     # Modifier la configuration efface le résultat, qui portait sur l'ancienne.
     await app_client.post(
-        "/providers/gemini", data=_form(kind="gemini", secret_ref="gemini/api_key")
+        "/providers/gemini",
+        data=_form(
+            kind="gemini",
+            secret_ref="gemini/api_key",
+            text_model="gemini-3.6-flash",
+            image_model="gemini-nano-banana-2.1",
+        ),
     )
     assert (
         await migrated_pool.fetchval("SELECT last_check_ok FROM ai_providers WHERE name='gemini'")
@@ -303,4 +317,36 @@ async def test_dedicated_categories_screen_with_provider_listbox_and_other(
             "SELECT provider_kind FROM secret_categories WHERE slug = 'ds_bis'"
         )
         == "deepseek"
+    )
+
+
+async def test_models_catalog_screen_feeds_provider_lists(
+    app_client: httpx.AsyncClient, migrated_pool: asyncpg.Pool
+) -> None:
+    page = (await app_client.get("/providers/models")).text
+    assert "deepseek-flash" in page and "deepseek-v4-pro" in page
+    assert 'href="/providers/models"' in (await app_client.get("/providers")).text
+    form = (await app_client.get("/providers/new")).text
+    assert '<select id="p-text" name="text_model" required>' in form
+    assert 'value="deepseek-flash" data-kind="deepseek" hidden' in form
+    assert 'value="gpt-image-1.5" data-kind="openai" hidden' in form
+    for data, why in (
+        ({"kind": "deepseek", "usage": "image", "model": "x"}, "ne génère pas d"),
+        ({"kind": "openai", "usage": "texte", "model": "gpt-5-mini"}, "déjà au catalogue"),
+        ({"kind": "openai", "usage": "texte", "model": "pas bon"}, "invalide"),
+        ({"kind": "inconnu", "usage": "texte", "model": "x"}, "inconnu"),
+    ):
+        reply = await app_client.post("/providers/models", data=data)
+        assert reply.status_code == 422 and why in reply.text, why
+    await app_client.post("/providers", data=_form(name="oa", secret_ref="openai/k"))
+    used = await migrated_pool.fetchval("SELECT id FROM ai_models WHERE model = 'gpt-5-mini'")
+    refused = await app_client.post(f"/providers/models/{used}/delete")
+    assert refused.status_code == 422 and "utilisé par" in refused.text and "oa" in refused.text
+    free = await migrated_pool.fetchval("SELECT id FROM ai_models WHERE model = 'deepseek-v4-pro'")
+    assert (await app_client.post(f"/providers/models/{free}/delete")).status_code == 303
+    assert (
+        await migrated_pool.fetchval(
+            "SELECT count(*) FROM ai_models WHERE model = 'deepseek-v4-pro'"
+        )
+        == 0
     )

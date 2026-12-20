@@ -3,8 +3,6 @@
 {{ values[key] if key in values else (provider[key] if editing else default) }}
 {%- endmacro %}
 {% set cur_kind = values.kind if 'kind' in values else (provider.kind if editing else 'gemini') %}
-{# Type inconnu (saisie forgée) : pas de modèle par défaut, le message d'erreur suffit. #}
-{% set cur_defaults = defaults.get(cur_kind, ('', '')) %}
 {% set cur_ref = values.secret_ref if 'secret_ref' in values else (provider.secret_ref if editing else '') %}
 <form class="dialog-form" hx-post="{{ '/providers/' ~ provider.name if editing else '/providers' }}"
       hx-target="#dialog-body">
@@ -13,8 +11,7 @@
   <label for="p-kind">Type</label>
   <select id="p-kind" name="kind" required>
     {% for key, label in kinds.items() %}
-    <option value="{{ key }}" data-text="{{ defaults[key][0] }}" data-image="{{ defaults[key][1] }}"
-            data-keypage="{{ key_pages.get(key, '') }}"
+    <option value="{{ key }}" data-keypage="{{ key_pages.get(key, '') }}"
             {% if cur_kind == key %}selected{% endif %}>{{ label }}</option>
     {% endfor %}
   </select>
@@ -30,29 +27,58 @@
   {% endif %}
   <label for="p-ref">Clef (dans le coffre)</label>
   {% with kind = cur_kind %}{% include "_provider_ref.html" %}{% endwith %}
+  {# Modèles choisis dans le catalogue (écran « Modèles »), filtrés sur le type choisi. #}
+  {% set cur_text = val('text_model') %}
+  {% set cur_image = val('image_model') %}
   <label for="p-text">Modèle texte</label>
-  <input id="p-text" name="text_model" required maxlength="100" value="{{ val('text_model', cur_defaults[0]) }}">
+  <select id="p-text" name="text_model" required>
+    <option value="">— Choisir un modèle —</option>
+    {% for m in models if m.usage == "texte" %}
+    <option value="{{ m.model }}" data-kind="{{ m.kind }}"{% if m.kind != cur_kind %} hidden{% endif %}{% if m.kind == cur_kind and m.model == cur_text %} selected{% endif %}>{{ m.display }}{% if m.reads_images %} · lit les images{% endif %}</option>
+    {% endfor %}
+  </select>
   <label for="p-image">Modèle image</label>
-  {# Vide pour DeepSeek, qui ne génère pas d'images. #}
-  <input id="p-image" name="image_model" maxlength="100" value="{{ val('image_model', cur_defaults[1]) or '' }}">
+  <select id="p-image" name="image_model">
+    <option value="">— Aucun (pas de génération d'images) —</option>
+    {% for m in models if m.usage == "image" %}
+    <option value="{{ m.model }}" data-kind="{{ m.kind }}"{% if m.kind != cur_kind %} hidden{% endif %}{% if m.kind == cur_kind and m.model == cur_image %} selected{% endif %}>{{ m.display }}</option>
+    {% endfor %}
+  </select>
+  <p class="hint">Les listes se règlent sur l'écran <a href="/providers/models">Modèles</a>.</p>
   <script>
-    document.getElementById("p-kind").addEventListener("change", (e) => {
-      const opt = e.target.selectedOptions[0];
-      // Seules les clefs de la catégorie associée au type choisi restent proposées.
-      const ref = document.getElementById("p-ref");
-      for (const o of ref.options) {
-        if (o.dataset.kind !== undefined) { o.hidden = o.dataset.kind !== e.target.value; }
+    (() => {
+      const kindSel = document.getElementById("p-kind");
+      // Modèles du type choisi seulement ; à défaut de choix valide, le premier du type
+      // est proposé (à l'ajout, le modèle image aussi : Gemini et OpenAI en exigent un).
+      function filterModels(kind, pickFirstImage) {
+        for (const id of ["p-text", "p-image"]) {
+          const sel = document.getElementById(id);
+          let first = null;
+          for (const o of sel.options) {
+            if (o.dataset.kind === undefined) { continue; }
+            o.hidden = o.dataset.kind !== kind;
+            if (!o.hidden && first === null) { first = o.value; }
+          }
+          const current = sel.selectedOptions[0];
+          const invalid = !current || current.hidden || (current.value === "" && (id === "p-text" || pickFirstImage));
+          if (invalid) { sel.value = first ?? ""; }
+        }
       }
-      if (ref.selectedOptions[0] && ref.selectedOptions[0].hidden) { ref.value = ""; }
-      const link = document.getElementById("p-keypage");
-      link.href = opt.dataset.keypage;
-      link.textContent = opt.dataset.keypage;
-      {# À l'ajout seulement : changer de type propose les modèles par défaut de ce type. #}
-      {% if not editing %}
-      document.getElementById("p-text").value = opt.dataset.text;
-      document.getElementById("p-image").value = opt.dataset.image;
-      {% endif %}
-    });
+      filterModels(kindSel.value, {{ "false" if editing else "true" }});
+      kindSel.addEventListener("change", (e) => {
+        const opt = e.target.selectedOptions[0];
+        // Seules les clefs de la catégorie associée au type choisi restent proposées.
+        const ref = document.getElementById("p-ref");
+        for (const o of ref.options) {
+          if (o.dataset.kind !== undefined) { o.hidden = o.dataset.kind !== e.target.value; }
+        }
+        if (ref.selectedOptions[0] && ref.selectedOptions[0].hidden) { ref.value = ""; }
+        const link = document.getElementById("p-keypage");
+        link.href = opt.dataset.keypage;
+        link.textContent = opt.dataset.keypage;
+        filterModels(e.target.value, true);
+      });
+    })();
   </script>
   <div class="dialog-actions">
     <button type="button" class="secondary" onclick="this.closest('dialog').close()">Annuler</button>

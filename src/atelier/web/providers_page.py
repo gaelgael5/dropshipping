@@ -9,9 +9,10 @@ from __future__ import annotations
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Form, HTTPException, Request
-from fastapi.responses import HTMLResponse, Response
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
 from atelier.generation import order
+from atelier.providers import models as catalog
 from atelier.providers import registry
 from atelier.vault import service as vault
 from atelier.web.templating import templates
@@ -72,6 +73,46 @@ async def add_secret_from_provider_form(
     return await _ref_block(request, cur_ref=f"{slug}/{s_name.strip()}", kind=kind)
 
 
+async def _models(request: Request) -> list[catalog.ModelInfo]:
+    async with request.app.state.pool.acquire() as conn:
+        return await catalog.db_list_models(conn)
+
+
+async def _models_page(request: Request, error: str | None = None) -> HTMLResponse:
+    context = {"models": await _models(request), "kinds": registry.KINDS, "error": error}
+    return templates.TemplateResponse(
+        request, "models.html", context, status_code=422 if error else 200
+    )
+
+
+@router.get("/providers/models")
+async def models_page(request: Request) -> HTMLResponse:
+    return await _models_page(request)
+
+
+@router.post("/providers/models", response_model=None)
+async def add_model(
+    request: Request, kind: FormStr = "", usage: FormStr = "", model: FormStr = "",
+    label: FormStr = "", reads_images: FormStr = "",
+) -> Response:  # fmt: skip
+    try:
+        await catalog.resolve_add_model(
+            request.app.state.pool, kind, usage, model, label, reads_images == "1"
+        )
+    except registry.ProviderInputError as exc:
+        return await _models_page(request, _sentence(exc))
+    return RedirectResponse("/providers/models", status_code=303)
+
+
+@router.post("/providers/models/{model_id:int}/delete", response_model=None)
+async def delete_model(request: Request, model_id: int) -> Response:
+    try:
+        await catalog.resolve_delete_model(request.app.state.pool, model_id)
+    except registry.ProviderInputError as exc:
+        return await _models_page(request, _sentence(exc))
+    return RedirectResponse("/providers/models", status_code=303)
+
+
 async def _get_or_404(request: Request, name: str) -> registry.ProviderSettings:
     async with request.app.state.pool.acquire() as conn:
         provider = await registry.db_get_provider(conn, name)
@@ -86,7 +127,7 @@ async def _form(
 ) -> HTMLResponse:  # fmt: skip
     context = {
         "provider": provider, "error": error, "values": values or {},
-        "kinds": registry.KINDS, "defaults": registry.DEFAULT_MODELS,
+        "kinds": registry.KINDS, "models": await _models(request),
         "key_pages": registry.KEY_PAGES, "secrets": await _secrets(request),
         "secret_values": {}, "secret_open": False, "secret_error": None,
     }  # fmt: skip

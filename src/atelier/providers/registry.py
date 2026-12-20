@@ -30,13 +30,6 @@ KINDS: dict[str, str] = {
 # Types qui ne génèrent pas d'images : pas de modèle image, et jamais dans l'ordre de
 # l'usage « image » (la génération y échouerait à chaque appel).
 TEXT_ONLY_KINDS = frozenset({"deepseek"})
-# Modèles proposés à la création ; réglables ensuite, les noms changent vite.
-DEFAULT_MODELS: dict[str, tuple[str, str]] = {
-    "gemini": ("gemini-3.6-flash", "gemini-nano-banana-2.1"),
-    "openai": ("gpt-5-mini", "gpt-image-1.5"),
-    # deepseek-flash : le modèle DeepSeek qui lit les images (photos modèles).
-    "deepseek": ("deepseek-flash", ""),
-}
 # Page où l'on crée la clef d'API de chaque type (demande de Gael du 20 décembre 2026) :
 # affichée sur la fenêtre d'ajout et dans la liste, pour ne pas chercher où la prendre.
 KEY_PAGES: dict[str, str] = {
@@ -126,6 +119,21 @@ async def _db_check_ref_category(pool: asyncpg.Pool, kind: str, secret_ref: str)
         )
 
 
+async def _db_check_models(
+    pool: asyncpg.Pool, kind: str, text_model: str, image_model: str | None
+) -> None:
+    """Les modèles doivent venir du catalogue (écran « Modèles ») pour ce type."""
+    for usage, model in (("texte", text_model), ("image", image_model)):
+        if model and not await pool.fetchval(
+            "SELECT 1 FROM ai_models WHERE kind = $1 AND usage = $2 AND model = $3",
+            kind, usage, model,
+        ):  # fmt: skip
+            raise ProviderInputError(
+                f"modèle {usage} « {model} » absent du catalogue de {KINDS.get(kind, kind)} :"
+                " ajoutez-le sur l'écran Modèles"
+            )
+
+
 async def resolve_create_provider(
     pool: asyncpg.Pool, name: str, kind: str, label: str, secret_ref: str,
     text_model: str, image_model: str,
@@ -138,6 +146,7 @@ async def resolve_create_provider(
         )
     values = _clean(kind, label, secret_ref, text_model, image_model)
     await _db_check_ref_category(pool, kind, secret_ref.strip())
+    await _db_check_models(pool, kind, text_model.strip(), image_model.strip() or None)
     try:
         await pool.execute(
             "INSERT INTO ai_providers (name, kind, label, secret_ref, text_model, image_model)"
@@ -156,6 +165,7 @@ async def resolve_update_provider(
 ) -> bool:  # fmt: skip
     values = _clean(kind, label, secret_ref, text_model, image_model)
     await _db_check_ref_category(pool, kind, secret_ref.strip())
+    await _db_check_models(pool, kind, text_model.strip(), image_model.strip() or None)
     # Le résultat du dernier test est effacé : il portait sur l'ancienne configuration.
     done = await pool.fetchval(
         "UPDATE ai_providers SET kind = $2, label = $3, secret_ref = $4, text_model = $5,"

@@ -4,11 +4,12 @@
 <div class="page-head">
   <h1>Fournisseurs d'IA</h1>
   <div class="actions">
+    <a class="button secondary" href="/providers/models">Gérer les modèles</a>
     <button type="button" hx-get="/providers/new" hx-target="#dialog-body"
             hx-on::after-request="document.getElementById('dialog').showModal()">+ Ajouter un fournisseur</button>
   </div>
 </div>
-<p class="muted small">Gemini et OpenAI servent à générer les photos portées et à rédiger les annonces.
+<p class="muted small">Gemini et OpenAI servent à générer les photos portées et à rédiger les annonces ; DeepSeek, à rédiger seulement.
 Chaque configuration lit sa clef dans le coffre (page <a href="/secrets">Secrets</a>).</p>
 
 {% if providers %}
