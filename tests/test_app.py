@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -62,6 +63,8 @@ async def test_home_page_uses_layout_with_local_htmx(
     assert page.status_code == 200
     assert 'class="site-header"' in page.text
     assert "/static/htmx.min.js" in page.text
+    # Adresse versionnée par le contenu : un déploiement contourne le cache du relais.
+    assert re.search(r'/static/atelier\.css\?v=[0-9a-f]{10}"', page.text)
     # Aucune ressource externe chargée (le texte d'aide du champ peut contenir https://).
     assert 'src="https://' not in page.text
     assert 'href="https://' not in page.text

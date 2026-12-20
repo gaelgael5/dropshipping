@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Atelier d'annonces{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', path='atelier.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', path='atelier.css') }}?v={{ asset_v['atelier.css'] }}">
   {# HTMX servi localement, jamais depuis un CDN : l'atelier doit rester autonome. #}
-  <script src="{{ url_for('static', path='htmx.min.js') }}" defer></script>
+  <script src="{{ url_for('static', path='htmx.min.js') }}?v={{ asset_v['htmx.min.js'] }}" defer></script>
 </head>
 <body>
   <header class="site-header">
