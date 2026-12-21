@@ -114,6 +114,27 @@ async def generate_from_template(request: Request, template_id: int) -> Response
     return _done()
 
 
+@router.post("/references/templates/{template_id:int}/upload", response_model=None)
+async def upload_to_template(
+    request: Request, template_id: int, file: Annotated[UploadFile, File()]
+) -> Response:
+    """Dépose une photo pour un mannequin existant (demande de Gael du 21 décembre) :
+    elle rejoint les photos du modèle et en prend le genre, sans rien ressaisir."""
+    pool = request.app.state.pool
+    async with pool.acquire() as conn:
+        template = await tpl.db_get_template(conn, template_id)
+    if template is None:
+        raise HTTPException(status_code=404)
+    label = f"{template.name} — n° {template.photo_count + 1}"
+    try:
+        await resolve_add_reference(
+            pool, _store(request), label, await _read_capped(file), template.gender, template_id
+        )
+    except InvalidImageError as exc:
+        return await _page(request, str(exc), 422)
+    return _done()
+
+
 # --- Photos de mannequin -----------------------------------------------------------
 
 

@@ -307,3 +307,33 @@ async def test_unused_mannequin_can_be_deleted_used_one_cannot(
         await resolve_delete_reference(migrated_pool, store, used.id)
     assert store.resolve(used.file_path).exists()
     assert "relaxed natural pose" in FRAME and "warm genuine smile" in FRAME
+
+
+async def test_upload_a_photo_for_an_existing_mannequin(
+    migrated_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    from atelier.app import create_app
+    from atelier.config import Settings
+    from atelier.images import mannequin_templates as tpl
+    from tests.conftest import gerant_cookies
+
+    settings = Settings(database_url=SecretStr("postgresql://u:p@h/a"), images_root=tmp_path,
+                        secrets_key=SecretStr("ab" * 32))  # fmt: skip
+    app = create_app(settings, migrated_pool)
+    tid = await tpl.resolve_create_template(migrated_pool, "Hugo", "homme", "Homme 32 ans")
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test",
+        cookies=await gerant_cookies(migrated_pool),
+    ) as c:  # fmt: skip
+        page = (await c.get("/references")).text
+        assert f'action="/references/templates/{tid}/upload"' in page
+        photo = {"file": ("h.jpg", PORTRAIT, "image/jpeg")}
+        assert (await c.post(f"/references/templates/{tid}/upload", files=photo)).status_code == 303
+        row = await migrated_pool.fetchrow(
+            "SELECT label, gender, template_id, is_default FROM reference_photos"
+        )
+        # Rangée avec le modèle, son genre repris, défaut homme (le premier de ce genre).
+        assert tuple(row) == ("Hugo — n° 1", "homme", tid, True)
+        bad = {"file": ("x.jpg", b"pas une image", "image/jpeg")}
+        assert (await c.post(f"/references/templates/{tid}/upload", files=bad)).status_code == 422
+        assert (await c.post("/references/templates/999/upload", files=photo)).status_code == 404

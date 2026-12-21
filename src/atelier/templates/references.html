@@ -67,10 +67,16 @@ Défaut femme : <strong>{{ defaults.get("femme", "aucun") }}</strong> · défaut
     {% endif %}
   </details>
   <p class="small">{{ t.description }}</p>
-  <form method="post" action="/references/templates/{{ t.id }}/generate"
-        onsubmit="this.querySelector('button').disabled = true; this.querySelector('button').textContent = 'Génération en cours (jusqu\'à une minute)…';">
-    <button type="submit">Générer une photo</button>
-  </form>
+  <div class="form-row">
+    <form method="post" action="/references/templates/{{ t.id }}/generate"
+          onsubmit="this.querySelector('button').disabled = true; this.querySelector('button').textContent = 'Génération en cours (jusqu\'à une minute)…';">
+      <button type="submit">Générer une photo</button>
+    </form>
+    <form method="post" action="/references/templates/{{ t.id }}/upload" enctype="multipart/form-data" class="form-row">
+      <input name="file" type="file" accept="image/*" required aria-label="Photo pour {{ t.name }}">
+      <button type="submit" class="secondary">Déposer une photo</button>
+    </form>
+  </div>
   {% if by_template.get(t.id) %}
   <ul class="photo-grid mannequin-grid">{% for item in by_template[t.id] %}{{ photo_card(item) }}{% endfor %}</ul>
   {% else %}
