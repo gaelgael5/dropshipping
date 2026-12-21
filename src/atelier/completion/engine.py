@@ -18,8 +18,8 @@ from atelier.candidates.fields import CANDIDATE_FIELDS, CANDIDATE_PREP_FIELDS, F
 # Champs que l'IA peut proposer : la liste décidée par Gael. Le prix de vente n'en fait
 # PAS partie (ticket : s'arrêter et demander avant tout champ supplémentaire).
 FILLABLE = (
-    "title", "description", "brand", "category_id", "parcel_size", "ships_from_europe",
-    "photo_prompt",
+    "title", "description", "brand", "gender", "category_id", "parcel_size",
+    "ships_from_europe", "photo_prompt",
 )  # fmt: skip
 _TEXT_SPECS = {**CANDIDATE_FIELDS, **CANDIDATE_PREP_FIELDS}
 MAX_PAGE_TEXT = 15_000  # extrait du texte de la page envoyé au modèle
@@ -46,6 +46,8 @@ class Proposal(BaseModel):
     title: str | None = None
     description: str | None = None
     brand: str | None = None
+    # Genre de l'article (femme, homme, mixte) : choisit le mannequin de la photo portée.
+    gender: str | None = None
     category_id: int | None = None
     parcel_size: str | None = None
     ships_from_europe: bool | None = None

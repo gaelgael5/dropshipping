@@ -1,46 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Mannequins — Atelier d'annonces{% endblock %}
-{% block content %}
-<h1>Mannequins</h1>
-<p class="muted">Le mannequin par défaut porte les vêtements dans les photos générées. Ce sont des
-mannequins virtuels, créés par l'IA : des personnes fictives et adultes, photographiées en pied sur fond
-neutre. Créer ou déposer un mannequin ne modifie aucune photo déjà générée.</p>
-
-<form method="post" action="/references/mannequin" class="capture upload-form"
-      onsubmit="this.querySelector('button').disabled = true; this.querySelector('button').textContent = 'Création en cours (jusqu\'à une minute)…';">
-  <h2>Créer un mannequin virtuel</h2>
-  <label for="m-label">Nom</label>
-  <input id="m-label" name="label" type="text" maxlength="120" required placeholder="Léa — 30 ans, brune">
-  <label for="m-gender">Genre</label>
-  <select id="m-gender" name="gender" required>
-    <option value="">— choisir —</option><option value="femme">Femme</option><option value="homme">Homme</option>
-  </select>
-  <label for="m-desc">Description</label>
-  <textarea id="m-desc" name="description" rows="3" maxlength="1000" required
-            placeholder="Femme d'environ 30 ans, 1,70 m, silhouette mince, cheveux châtains mi-longs, teint clair"></textarea>
-  <button type="submit">Créer le mannequin</button>
-</form>
-
-<details class="capture">
-  <summary>Déposer une photo de mannequin</summary>
-
-<form method="post" action="/references" enctype="multipart/form-data" class="capture upload-form">
-  <label for="ref-label">Libellé</label>
-  <input id="ref-label" name="label" type="text" maxlength="120" placeholder="Mannequin face, fond blanc">
-  <label for="ref-gender">Genre</label>
-  <select id="ref-gender" name="gender" required>
-    <option value="">— choisir —</option><option value="femme">Femme</option><option value="homme">Homme</option>
-  </select>
-  <label for="ref-file">Photo</label>
-  <input id="ref-file" name="file" type="file" accept="image/*" required>
-  <button type="submit">Déposer</button>
-</form>
-</details>
-{% if error %}<p class="msg msg-error" role="alert">{{ error }}</p>{% endif %}
-
-{% if items %}
-<ul class="photo-grid">
-  {% for item in items %}
+{% macro photo_card(item) %}
   <li class="photo-card{% if item.ref.is_default %} is-default{% endif %}">
     {% if item.missing %}
     <div class="photo-missing" role="img" aria-label="Fichier manquant">Fichier manquant</div>
@@ -49,7 +9,10 @@ neutre. Créer ou déposer un mannequin ne modifie aucune photo déjà généré
          width="{{ item.ref.width }}" height="{{ item.ref.height }}">
     {% endif %}
     <div class="photo-meta">
-      <span>{{ item.ref.label }}</span>
+      <form method="post" action="/references/{{ item.ref.id }}/label" class="inline-edit">
+        <input name="label" value="{{ item.ref.label }}" maxlength="120" required aria-label="Nom du mannequin">
+        <button type="submit" class="link">Renommer</button>
+      </form>
       <form method="post" action="/references/{{ item.ref.id }}/gender" class="inline-edit">
         <select name="gender" aria-label="Genre de {{ item.ref.label }}" onchange="this.form.submit()">
           {% if not item.ref.gender %}<option value="" selected>— genre ? —</option>{% endif %}
@@ -58,21 +21,101 @@ neutre. Créer ou déposer un mannequin ne modifie aucune photo déjà généré
         </select>
       </form>
       {% if item.ref.is_default %}
-      <span class="badge badge-ok">Par défaut</span>
-      {% else %}
+      <span class="badge badge-ok">Défaut {{ item.ref.gender }}</span>
+      {% elif item.ref.gender %}
       <form method="post" action="/references/{{ item.ref.id }}/default">
-        <button type="submit" class="link">Utiliser par défaut</button>
+        <button type="submit" class="link">Défaut pour « {{ item.ref.gender }} »</button>
       </form>
       {% endif %}
       <form method="post" action="/references/{{ item.ref.id }}/delete"
-            onsubmit="return confirm('Supprimer ce mannequin ?')">
+            onsubmit="return confirm('Supprimer cette photo de mannequin ?')">
         <button type="submit" class="link-danger">Supprimer</button>
       </form>
     </div>
   </li>
-  {% endfor %}
-</ul>
+{% endmacro %}
+{% block content %}
+<div class="page-head"><h1>Mannequins</h1></div>
+<p class="muted small">Les mannequins portent les vêtements dans les photos générées. Chaque <strong>modèle de génération</strong>
+est un prompt (genre + description) qui produit autant de photos que vous voulez ; vous pouvez aussi <strong>déposer une photo à la main</strong>.
+La photo portée prend le mannequin <strong>par défaut du genre de l'article</strong> (champ « Genre » de la fiche).
+Défaut femme : <strong>{{ defaults.get("femme", "aucun") }}</strong> · défaut homme : <strong>{{ defaults.get("homme", "aucun") }}</strong>.</p>
+{% if error %}<p class="msg msg-error" role="alert">{{ error }}</p>{% endif %}
+
+<h2>Modèles de génération</h2>
+{% for t in templates_list %}
+<section class="capture" id="template-{{ t.id }}">
+  <details>
+    <summary><strong>{{ t.name }}</strong> <span class="badge">{{ t.gender }}</span>
+      <span class="small muted">— {{ t.photo_count }} photo(s) · modifier le prompt</span></summary>
+    <form method="post" action="/references/templates/{{ t.id }}" class="upload-form">
+      <label for="t-name-{{ t.id }}">Nom</label>
+      <input id="t-name-{{ t.id }}" name="name" value="{{ t.name }}" maxlength="120" required>
+      <label for="t-gender-{{ t.id }}">Genre</label>
+      <select id="t-gender-{{ t.id }}" name="gender">
+        {% for g in genders %}<option value="{{ g }}"{% if t.gender == g %} selected{% endif %}>{{ g }}</option>{% endfor %}
+      </select>
+      <label for="t-desc-{{ t.id }}">Description (prompt)</label>
+      <textarea id="t-desc-{{ t.id }}" name="description" rows="3" maxlength="1000" required>{{ t.description }}</textarea>
+      <button type="submit">Enregistrer le prompt</button>
+    </form>
+    {% if t.photo_count == 0 %}
+    <form method="post" action="/references/templates/{{ t.id }}/delete"
+          onsubmit="return confirm('Supprimer ce modèle ?')">
+      <button type="submit" class="link-danger">Supprimer le modèle</button>
+    </form>
+    {% endif %}
+  </details>
+  <p class="small">{{ t.description }}</p>
+  <form method="post" action="/references/templates/{{ t.id }}/generate"
+        onsubmit="this.querySelector('button').disabled = true; this.querySelector('button').textContent = 'Génération en cours (jusqu\'à une minute)…';">
+    <button type="submit">Générer une photo</button>
+  </form>
+  {% if by_template.get(t.id) %}
+  <ul class="photo-grid mannequin-grid">{% for item in by_template[t.id] %}{{ photo_card(item) }}{% endfor %}</ul>
+  {% else %}
+  <p class="empty small">Aucune photo générée avec ce prompt.</p>
+  {% endif %}
+</section>
 {% else %}
-<p class="empty">Aucun mannequin. Créez-en un ci-dessus : il servira de base aux photos portées.</p>
+<p class="empty">Aucun modèle de génération. Créez-en un ci-dessous.</p>
+{% endfor %}
+
+<details class="capture" {% if not templates_list %}open{% endif %}>
+  <summary><strong>+ Nouveau modèle de génération</strong></summary>
+  <form method="post" action="/references/templates" class="upload-form">
+    <label for="n-name">Nom</label>
+    <input id="n-name" name="name" maxlength="120" required placeholder="Léa — 30 ans, châtain">
+    <label for="n-gender">Genre</label>
+    <select id="n-gender" name="gender" required>
+      <option value="">— choisir —</option>{% for g in genders %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+    </select>
+    <label for="n-desc">Description (prompt)</label>
+    <textarea id="n-desc" name="description" rows="3" maxlength="1000" required
+              placeholder="Femme d'environ 30 ans, 1,70 m, silhouette mince, cheveux châtains mi-longs, teint clair"></textarea>
+    <p class="hint">L'atelier ajoute toujours : personne fictive et adulte, en pied, pose détendue et souriante, basiques unis, fond simple.</p>
+    <button type="submit">Créer le modèle</button>
+  </form>
+</details>
+
+<h2>Photos déposées à la main</h2>
+<details class="capture">
+  <summary><strong>+ Déposer une photo de mannequin</strong></summary>
+  <form method="post" action="/references" enctype="multipart/form-data" class="upload-form">
+    <label for="ref-label">Nom</label>
+    <input id="ref-label" name="label" type="text" maxlength="120" placeholder="Mannequin face, fond blanc">
+    <label for="ref-gender">Genre</label>
+    <select id="ref-gender" name="gender" required>
+      <option value="">— choisir —</option>{% for g in genders %}<option value="{{ g }}">{{ g }}</option>{% endfor %}
+    </select>
+    <label for="ref-file">Photo</label>
+    <input id="ref-file" name="file" type="file" accept="image/*" required>
+    <button type="submit">Déposer</button>
+  </form>
+</details>
+{% if manual %}
+<ul class="photo-grid mannequin-grid">{% for item in manual %}{{ photo_card(item) }}{% endfor %}</ul>
+{% else %}
+<p class="empty small">Aucune photo déposée à la main.</p>
 {% endif %}
 {% endblock %}

@@ -30,6 +30,7 @@ class ReferenceRow:
     is_default: bool
     created_at: datetime
     gender: str | None = None  # « femme » ou « homme » ; None : pas encore renseigné
+    template_id: int | None = None  # modèle de génération qui l'a produit ; None : à la main
 
 
 def _returned(row: asyncpg.Record | None) -> asyncpg.Record:
@@ -49,7 +50,7 @@ def _photo(r: asyncpg.Record) -> PhotoRow:
 def _reference(r: asyncpg.Record) -> ReferenceRow:
     return ReferenceRow(
         r["id"], r["label"], r["file_path"], r["width"], r["height"], r["is_default"],
-        r["created_at"], r["gender"],
+        r["created_at"], r["gender"], r["template_id"],
     )  # fmt: skip
 
 
@@ -81,16 +82,21 @@ async def db_delete_candidate_photo(conn: _Conn, photo_id: int) -> PhotoRow | No
 
 
 async def db_insert_reference(
-    conn: _Conn, label: str, file_path: str, width: int, height: int, gender: str | None = None
-) -> ReferenceRow:
+    conn: _Conn, label: str, file_path: str, width: int, height: int,
+    gender: str | None = None, template_id: int | None = None,
+) -> ReferenceRow:  # fmt: skip
     # La première référence déposée devient celle par défaut : sans cela, la
     # génération n'aurait aucune référence tant qu'on n'a pas pensé à en désigner une.
     row = await conn.fetchrow(
-        "INSERT INTO reference_photos (label, file_path, width, height, gender, is_default)"
-        " VALUES ($1, $2, $3, $4, $5,"
-        "         NOT EXISTS (SELECT 1 FROM reference_photos WHERE is_default))"
+        "INSERT INTO reference_photos"
+        " (label, file_path, width, height, gender, template_id, is_default)"
+        " VALUES ($1, $2, $3, $4, $5, $6,"
+        # Premier mannequin d'un genre : il devient le défaut de CE genre (un défaut
+        # par genre, décision du 21 décembre 2026). Sans genre, jamais par défaut.
+        "         $5::text IS NOT NULL AND NOT EXISTS"
+        "         (SELECT 1 FROM reference_photos WHERE is_default AND gender = $5))"
         " RETURNING *",
-        label, file_path, width, height, gender,
+        label, file_path, width, height, gender, template_id,
     )  # fmt: skip
     return _reference(_returned(row))
 
@@ -100,19 +106,34 @@ async def db_list_references(conn: _Conn) -> list[ReferenceRow]:
     return [_reference(r) for r in rows]
 
 
-async def db_get_default_reference(conn: _Conn) -> ReferenceRow | None:
-    row = await conn.fetchrow("SELECT * FROM reference_photos WHERE is_default")
+async def db_get_default_reference(conn: _Conn, gender: str | None) -> ReferenceRow | None:
+    """Mannequin par défaut pour un article de ce genre.
+
+    Article mixte ou sans genre : le défaut femme, à défaut le défaut homme (l'atelier
+    vend surtout de la mode femme ; ce repli est volontaire et documenté au ticket).
+    """
+    row = await conn.fetchrow(
+        "SELECT * FROM reference_photos WHERE is_default"
+        " ORDER BY gender = $1 DESC, gender = 'femme' DESC LIMIT 1",
+        gender,
+    )
     return _reference(row) if row else None
 
 
 async def db_set_default_reference(conn: _Conn, reference_id: int) -> bool:
-    # Une seule transaction : retirer l'ancien défaut et poser le nouveau. Entre
-    # deux transactions, l'index d'unicité partiel refuserait l'état intermédiaire
-    # ou laisserait un instant sans référence par défaut.
+    """Désigne le défaut de SON genre ; refuse (False) un mannequin introuvable ou sans genre."""
+    # Une seule transaction : retirer l'ancien défaut du même genre et poser le nouveau
+    # (l'index partiel par genre refuserait deux défauts du même genre à la fois).
     async with conn.transaction():
-        if not await conn.fetchval("SELECT 1 FROM reference_photos WHERE id = $1", reference_id):
+        gender = await conn.fetchval(
+            "SELECT gender FROM reference_photos WHERE id = $1 FOR UPDATE", reference_id
+        )
+        if gender is None:
             return False
-        await conn.execute("UPDATE reference_photos SET is_default = false WHERE is_default")
+        await conn.execute(
+            "UPDATE reference_photos SET is_default = false WHERE is_default AND gender = $1",
+            gender,
+        )
         await conn.execute(
             "UPDATE reference_photos SET is_default = true WHERE id = $1", reference_id
         )
@@ -120,7 +141,26 @@ async def db_set_default_reference(conn: _Conn, reference_id: int) -> bool:
 
 
 async def db_set_reference_gender(conn: _Conn, reference_id: int, gender: str) -> bool:
+    # Changer de genre fait perdre le statut de défaut (il valait pour l'ancien genre) ;
+    # le mannequin devient le défaut du nouveau genre si celui-ci n'en a pas.
+    async with conn.transaction():
+        done = await conn.fetchval(
+            "UPDATE reference_photos SET is_default = false, gender = $2"
+            " WHERE id = $1 RETURNING 1",
+            reference_id, gender,
+        )  # fmt: skip
+        if done is None:
+            return False
+        await conn.execute(
+            "UPDATE reference_photos SET is_default = true WHERE id = $1"
+            " AND NOT EXISTS (SELECT 1 FROM reference_photos WHERE is_default AND gender = $2)",
+            reference_id, gender,
+        )  # fmt: skip
+    return True
+
+
+async def db_rename_reference(conn: _Conn, reference_id: int, label: str) -> bool:
     done = await conn.fetchval(
-        "UPDATE reference_photos SET gender = $2 WHERE id = $1 RETURNING 1", reference_id, gender
+        "UPDATE reference_photos SET label = $2 WHERE id = $1 RETURNING 1", reference_id, label
     )
     return done is not None

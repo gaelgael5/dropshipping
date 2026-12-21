@@ -10,6 +10,7 @@ import structlog
 from atelier.candidates.repository import _Conn
 from atelier.generation import repository as repo
 from atelier.generation.order import db_get_order
+from atelier.images.repository import db_get_default_reference
 
 log = structlog.get_logger(__name__)
 
@@ -45,13 +46,17 @@ async def db_generation_form(
             r["id"],
             r["label"]
             + (f" · {r['gender']}" if r["gender"] else "")
-            + (" (par défaut)" if r["is_default"] else ""),
+            + (f" (défaut {r['gender']})" if r["is_default"] else ""),
         )
         for r in await conn.fetch(
             "SELECT id, label, gender, is_default FROM reference_photos ORDER BY id DESC"
         )
     ]
-    default_ref = await conn.fetchval("SELECT id FROM reference_photos WHERE is_default")
+    # Mannequin proposé : le défaut du genre de l'article (fiche master), décision du
+    # 21 décembre 2026. Même choix pour l'écran et pour l'outil MCP (formulaire commun).
+    gender = await conn.fetchval("SELECT gender FROM candidates WHERE id = $1", candidate_id)
+    default = await db_get_default_reference(conn, gender)
+    default_ref = default.id if default else None
     prompt = await conn.fetchval("SELECT photo_prompt FROM candidates WHERE id = $1", candidate_id)
     # Visuel proposé par défaut : le plus grand (une vignette de 220 px donne au modèle
     # trop peu de détails pour reproduire fidèlement le vêtement).

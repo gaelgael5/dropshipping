@@ -27,6 +27,7 @@ from atelier.web import (
     extension_page,
     generation_page,
     listings_page,
+    mannequins_page,
     pages,
     photos,
     prompts_page,
@@ -84,6 +85,7 @@ def create_app(settings: Settings, pool: asyncpg.Pool) -> FastAPI:
     app.include_router(categories_page.router)
     app.include_router(validation_page.router)
     app.include_router(photos.router)
+    app.include_router(mannequins_page.router)
     app.include_router(secrets_page.router)
     app.include_router(capturers_page.router)
     app.include_router(captures_page.router)

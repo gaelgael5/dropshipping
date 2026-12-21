@@ -58,12 +58,15 @@ async def test_tools_list_has_write_tools_without_publish_or_delete(ctx: ToolCon
     # (catégorie vide, plateforme inutilisée, correspondance) : toute autre est une
     # nouvelle décision, qui doit casser ce test.
     deleting = {n for n in names if any(w in n for w in ("delete", "remove"))}
-    # delete_prompt : ajouté le même jour, refusé sur un prompt utilisé par un site.
+    # delete_mannequin_template et delete_mannequin : demande de Gael du 21 décembre
+    # (gérer les mannequins en CRUD), chacun gardé (modèle sans photo, photo inutilisée).
     assert deleting == {
         "delete_category",
         "delete_platform",
         "remove_category_platform_mapping",
         "delete_prompt",
+        "delete_mannequin_template",
+        "delete_mannequin",
     }
     for tool in reply["result"]["tools"]:  # type: ignore[index]
         # Aucun argument ne peut porter un binaire : que des entiers et des chaînes courtes.
@@ -158,7 +161,9 @@ async def test_generation_start_is_idempotent_and_status_readable(
     error, text = await _call(ctx, "start_photo_generation", {"candidate_id": cid})
     assert error and "aucun visuel source" in text
     await resolve_add_candidate_photo(migrated_pool, ctx.store, cid, make_image_bytes())
-    await resolve_add_reference(migrated_pool, ctx.store, "Mannequin", make_image_bytes((30, 60)))
+    await resolve_add_reference(
+        migrated_pool, ctx.store, "Mannequin", make_image_bytes((30, 60)), "femme"
+    )
     async with migrated_pool.acquire() as conn:
         await db_set_order(conn, "image", "gemini", None)
     _, first = await _call(ctx, "start_photo_generation", {"candidate_id": cid})

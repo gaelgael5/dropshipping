@@ -47,7 +47,7 @@ class MannequinError(ValueError):
 
 async def resolve_create_mannequin(
     pool: asyncpg.Pool, store: ImageStore, client_factory: ClientFactory, label: str,
-    description: str, gender: str,
+    description: str, gender: str, template_id: int | None = None,
 ) -> repo.ReferenceRow:  # fmt: skip
     text = description.strip()
     if gender not in GENDERS:
@@ -75,7 +75,7 @@ async def resolve_create_mannequin(
         except ProviderError as exc:
             failures.append(f"{settings.name} : {exc.kind.value} — {exc.detail}")
             continue
-        reference = await resolve_add_reference(pool, store, label, raw, gender)
+        reference = await resolve_add_reference(pool, store, label, raw, gender, template_id)
         log.info("mannequin_cree", reference_id=reference.id, fournisseur=settings.name)
         return reference
     raise MannequinError(

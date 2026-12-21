@@ -109,10 +109,13 @@ async def test_first_reference_is_default_and_next_is_not(
     migrated_pool: asyncpg.Pool, tmp_path: Path
 ) -> None:
     store = ImageStore(tmp_path)
-    first = await resolve_add_reference(migrated_pool, store, "Face", make_image_bytes())
-    second = await resolve_add_reference(migrated_pool, store, "  ", make_image_bytes())
-    assert first.is_default is True
-    assert second.is_default is False
+    first = await resolve_add_reference(migrated_pool, store, "Face", make_image_bytes(), "femme")
+    second = await resolve_add_reference(migrated_pool, store, "  ", make_image_bytes(), "femme")
+    man = await resolve_add_reference(migrated_pool, store, "Lui", make_image_bytes(), "homme")
+    unknown = await resolve_add_reference(migrated_pool, store, "?", make_image_bytes())
+    # Un défaut PAR GENRE : le premier de chaque genre ; jamais sans genre.
+    assert (first.is_default, second.is_default, man.is_default) == (True, False, True)
+    assert unknown.is_default is False
     assert second.label == "Référence"
     assert second.file_path.startswith("references/")
 
@@ -121,14 +124,23 @@ async def test_set_default_reference_switches_and_keeps_previous_file(
     migrated_pool: asyncpg.Pool, tmp_path: Path
 ) -> None:
     store = ImageStore(tmp_path)
-    old = await resolve_add_reference(migrated_pool, store, "v1", make_image_bytes(color="red"))
-    new = await resolve_add_reference(migrated_pool, store, "v2", make_image_bytes(color="blue"))
+    old = await resolve_add_reference(
+        migrated_pool, store, "v1", make_image_bytes(color="red"), "femme"
+    )
+    new = await resolve_add_reference(
+        migrated_pool, store, "v2", make_image_bytes(color="blue"), "femme"
+    )
+    man = await resolve_add_reference(migrated_pool, store, "h", make_image_bytes(), "homme")
     async with migrated_pool.acquire() as conn:
         assert await repo.db_set_default_reference(conn, new.id) is True
-        default = await repo.db_get_default_reference(conn)
+        default = await repo.db_get_default_reference(conn, "femme")
+        for_man = await repo.db_get_default_reference(conn, "homme")
+        for_mixed = await repo.db_get_default_reference(conn, "mixte")
         listed = await repo.db_list_references(conn)
     assert default is not None and default.id == new.id
-    assert [r.is_default for r in listed] == [True, False]
+    assert for_man is not None and for_man.id == man.id  # le défaut homme n'a pas bougé
+    assert for_mixed is not None and for_mixed.id == new.id  # mixte : défaut femme
+    assert [r.is_default for r in listed] == [True, True, False]
     # L'ancienne version reste intacte pour les photos générées avec elle.
     assert store.file_exists(old.file_path)
 
@@ -136,7 +148,7 @@ async def test_set_default_reference_switches_and_keeps_previous_file(
 async def test_set_default_unknown_reference_returns_false(migrated_pool: asyncpg.Pool) -> None:
     async with migrated_pool.acquire() as conn:
         assert await repo.db_set_default_reference(conn, 999) is False
-        assert await repo.db_get_default_reference(conn) is None
+        assert await repo.db_get_default_reference(conn, "femme") is None
 
 
 async def test_reference_invalid_image_writes_nothing(

@@ -36,7 +36,7 @@ log = structlog.get_logger(__name__)
 ClientFactory = Callable[[ProviderSettings], Awaitable[ProviderClient]]
 MAX_PHOTOS = 6  # photos modèles jointes : au-delà, le coût croît sans gain de lecture
 _MIME = {".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}
-_TEXT_COLUMNS = ("description", "brand", "parcel_size", "photo_prompt")
+_TEXT_COLUMNS = ("description", "brand", "gender", "parcel_size", "photo_prompt")
 
 
 class CompletionRefusedError(ValueError):
@@ -96,7 +96,7 @@ def wanted_fields(fiche: dict[str, Any], ships_from_europe: bool | None) -> list
 
 async def _db_candidate_inputs(conn: _Conn, candidate_id: int) -> Inputs:
     row = await conn.fetchrow(
-        "SELECT title, description, brand, category_id, parcel_size, photo_prompt,"
+        "SELECT title, description, brand, gender, category_id, parcel_size, photo_prompt,"
         " composition, size, source_title, source_text FROM candidates WHERE id = $1",
         candidate_id,
     )

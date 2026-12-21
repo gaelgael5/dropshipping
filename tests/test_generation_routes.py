@@ -41,7 +41,9 @@ async def candidate(migrated_pool: asyncpg.Pool, tmp_path: Path) -> dict[str, in
         " RETURNING id"
     )
     visual = await resolve_add_candidate_photo(migrated_pool, store, cid, make_image_bytes())
-    ref = await resolve_add_reference(migrated_pool, store, "Mannequin", make_image_bytes((40, 80)))
+    ref = await resolve_add_reference(
+        migrated_pool, store, "Mannequin", make_image_bytes((40, 80)), "femme"
+    )
     return {"id": cid, "visual": visual.id, "reference": ref.id}
 
 
@@ -58,7 +60,7 @@ async def test_candidate_page_prefills_form_from_category_prompt(
 ) -> None:
     page = (await client.get(f"/candidates/{candidate['id']}")).text
     assert "Photo portée" in page and "prompt de catégorie" in page
-    assert "(par défaut)" in page
+    assert "(défaut femme)" in page
 
 
 async def test_request_without_order_says_so_and_keeps_prompt(

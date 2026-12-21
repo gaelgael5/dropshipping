@@ -109,11 +109,25 @@ def _show_list(value: object) -> str:
     return ", ".join(value) if isinstance(value, list) else ""
 
 
+ARTICLE_GENDERS = ("femme", "homme", "mixte")
+
+
+def parse_gender(raw: str) -> object:
+    value = raw.strip().lower()
+    if not value:
+        return None
+    if value not in ARTICLE_GENDERS:
+        raise FieldValueError("femme, homme ou mixte")
+    return value
+
+
 CANDIDATE_FIELDS: dict[str, FieldSpec] = {
     "title": FieldSpec("title", "Titre", "text", _text(200), _show_text),
     "description": FieldSpec("description", "Description", "textarea", _text(5000), _show_text),
     "brand": FieldSpec("brand", "Marque", "text", _text(100), _show_text),
     "size": FieldSpec("size", "Taille", "text", _text(50), _show_text),
+    # Genre de l'article : choisit le mannequin par défaut de la photo portée.
+    "gender": FieldSpec("gender", "Genre", "gender", parse_gender, _show_text),
     "sale_price": FieldSpec("sale_price", "Prix de vente (€)", "price", parse_price, _show_price),
     "status": FieldSpec("status", "Statut", "text", _text(40, required=True), _show_text),
 }

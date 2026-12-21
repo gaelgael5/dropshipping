@@ -124,18 +124,18 @@ async def test_candidate_photos_fragment_lists_photos(
 
 async def test_references_upload_list_and_default(client: httpx.AsyncClient) -> None:
     empty = await client.get("/references")
-    assert "Aucun mannequin" in empty.text
+    assert "Aucun modèle de génération" in empty.text and "Aucune photo déposée" in empty.text
     first = await client.post(
         "/references", data={"label": "Face", "gender": "femme"}, files=_upload(make_image_bytes())
     )
     assert first.status_code == 303
     await client.post(
         "/references",
-        data={"label": "Profil", "gender": "homme"},
+        data={"label": "Profil", "gender": "femme"},
         files=_upload(make_image_bytes()),
     )
     page = await client.get("/references")
-    assert page.text.count("Par défaut</span>") == 1
+    assert page.text.count("Défaut femme</span>") == 1
     ref_id = re.findall(r'action="/references/(\d+)/default"', page.text)[0]
     switched = await client.post(f"/references/{ref_id}/default")
     assert switched.status_code == 303

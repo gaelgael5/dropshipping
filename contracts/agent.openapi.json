@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Atelier d'annonces — surface agent (MCP et dépôt de visuel)",
-    "version": "1.6.0",
+    "version": "1.7.0",
     "description": "Routes HTTP utilisées par un agent connecté à l'atelier. Les outils MCP eux-mêmes se décrivent par tools/list (nom, description, inputSchema, annotations) : c'est la source de vérité de leurs arguments. L'article « Surface MCP » (docflow, Contrats d'interface) porte les garanties."
   },
   "components": {

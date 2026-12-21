@@ -74,8 +74,9 @@ GENDERS = ("femme", "homme")
 
 
 async def resolve_add_reference(
-    pool: asyncpg.Pool, store: ImageStore, label: str, raw: bytes, gender: str | None = None
-) -> repo.ReferenceRow:
+    pool: asyncpg.Pool, store: ImageStore, label: str, raw: bytes, gender: str | None = None,
+    template_id: int | None = None,
+) -> repo.ReferenceRow:  # fmt: skip
     clean_label = label.strip()[:MAX_LABEL_LENGTH] or "Référence"
     image = await asyncio.to_thread(normalize_image, raw)
     # Une référence est immuable : la « remplacer », c'est en déposer une nouvelle
@@ -85,7 +86,7 @@ async def resolve_add_reference(
     try:
         async with pool.acquire() as conn:
             reference = await repo.db_insert_reference(
-                conn, clean_label, relative, image.width, image.height, gender
+                conn, clean_label, relative, image.width, image.height, gender, template_id
             )
     except BaseException:
         await asyncio.to_thread(store.file_delete, relative)

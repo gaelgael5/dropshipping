@@ -164,6 +164,12 @@ async def test_full_oauth_flow_then_mcp_call_then_refresh(client: httpx.AsyncCli
         "create_mannequin",
         "set_default_mannequin",
         "set_mannequin_gender",
+        "list_mannequin_templates",
+        "create_mannequin_template",
+        "update_mannequin_template",
+        "delete_mannequin_template",
+        "generate_mannequin_from_template",
+        "delete_mannequin",
     }
     refresh = {"grant_type": "refresh_token", "refresh_token": tokens["refresh_token"]}
     refresh["client_id"] = client_id

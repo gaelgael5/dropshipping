@@ -6,6 +6,12 @@
   {% set hx %}hx-post="/{{ owner }}/{{ row_id }}/fields/{{ name }}" hx-trigger="change" hx-target="#field-{{ field_id }}" hx-swap="outerHTML"{% endset %}
   {% if spec.widget == "textarea" %}
   <textarea id="{{ field_id }}" name="value" rows="5" {{ hx }}>{{ shown }}</textarea>
+  {% elif spec.widget == "gender" %}
+  <select id="{{ field_id }}" name="value" {{ hx }}>
+    {% for option in ["", "femme", "homme", "mixte"] %}
+    <option value="{{ option }}"{% if shown == option %} selected{% endif %}>{{ option or "—" }}</option>
+    {% endfor %}
+  </select>
   {% elif spec.widget == "tristate" %}
   <select id="{{ field_id }}" name="value" {{ hx }}>
     {% for option in ["inconnu", "oui", "non"] %}
