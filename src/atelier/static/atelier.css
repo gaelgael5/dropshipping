@@ -183,4 +183,6 @@ details summary { cursor: pointer; list-style: none; }
   background: #111; cursor: zoom-out; }
 .lightbox::backdrop { background: rgba(0, 0, 0, .8); }
 .lightbox img { display: block; max-width: none; height: auto; }
-.lightbox-size { color: #ddd; margin: 0 0 0.4rem; }
+.lightbox-bar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
+  margin: 0 0 0.4rem; cursor: default; }
+.lightbox-size, .lightbox-status { color: #ddd; }
