@@ -175,3 +175,12 @@ details summary { cursor: pointer; list-style: none; }
 .mannequin-grid .photo-meta .inline-edit input,
 .mannequin-grid .photo-meta select { flex: 1 1 auto; width: 100%; min-width: 0; }
 .mannequin-grid .photo-card img { aspect-ratio: 2 / 3; object-fit: cover; }
+
+/* Photo en taille réelle : la fenêtre occupe l'écran, l'image garde ses dimensions
+   d'origine (pas de max-width) et la fenêtre défile si elle est plus grande. */
+.photo-card img { cursor: zoom-in; }
+.lightbox { border: 0; padding: 0.5rem; max-width: 96vw; max-height: 96vh; overflow: auto;
+  background: #111; cursor: zoom-out; }
+.lightbox::backdrop { background: rgba(0, 0, 0, .8); }
+.lightbox img { display: block; max-width: none; height: auto; }
+.lightbox-size { color: #ddd; margin: 0 0 0.4rem; }
