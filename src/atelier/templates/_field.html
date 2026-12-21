@@ -8,7 +8,7 @@
   <textarea id="{{ field_id }}" name="value" rows="5" {{ hx }}>{{ shown }}</textarea>
   {% elif spec.widget == "gender" %}
   <select id="{{ field_id }}" name="value" {{ hx }}>
-    {% for option in ["", "femme", "homme", "mixte"] %}
+    {% for option in ["", "femme", "homme", "mixte", "neutre"] %}
     <option value="{{ option }}"{% if shown == option %} selected{% endif %}>{{ option or "—" }}</option>
     {% endfor %}
   </select>

@@ -18,6 +18,7 @@
           {% if not item.ref.gender %}<option value="" selected>— genre ? —</option>{% endif %}
           <option value="femme"{% if item.ref.gender == "femme" %} selected{% endif %}>Femme</option>
           <option value="homme"{% if item.ref.gender == "homme" %} selected{% endif %}>Homme</option>
+          <option value="neutre"{% if item.ref.gender == "neutre" %} selected{% endif %}>Neutre (sans personne)</option>
         </select>
       </form>
       {% if item.ref.is_default %}
@@ -39,7 +40,9 @@
 <p class="muted small">Les mannequins portent les vêtements dans les photos générées. Chaque <strong>modèle de génération</strong>
 est un prompt (genre + description) qui produit autant de photos que vous voulez ; vous pouvez aussi <strong>déposer une photo à la main</strong>.
 La photo portée prend le mannequin <strong>par défaut du genre de l'article</strong> (champ « Genre » de la fiche).
-Défaut femme : <strong>{{ defaults.get("femme", "aucun") }}</strong> · défaut homme : <strong>{{ defaults.get("homme", "aucun") }}</strong>.</p>
+Défaut femme : <strong>{{ defaults.get("femme", "aucun") }}</strong> · défaut homme : <strong>{{ defaults.get("homme", "aucun") }}</strong>
+· défaut neutre : <strong>{{ defaults.get("neutre", "aucun") }}</strong>. Un article de genre <strong>neutre</strong> est photographié
+<strong>sans personne</strong>, posé dans une mise en scène « neutre » (sol, table, drap…).</p>
 {% if error %}<p class="msg msg-error" role="alert">{{ error }}</p>{% endif %}
 
 <h2>Modèles de génération</h2>
@@ -99,7 +102,8 @@ Défaut femme : <strong>{{ defaults.get("femme", "aucun") }}</strong> · défaut
     <label for="n-desc">Description (prompt)</label>
     <textarea id="n-desc" name="description" rows="3" maxlength="1000" required
               placeholder="Femme d'environ 30 ans, 1,70 m, silhouette mince, cheveux châtains mi-longs, teint clair"></textarea>
-    <p class="hint">L'atelier ajoute toujours : personne fictive et adulte, en pied, pose détendue et souriante, basiques unis, fond simple.</p>
+    <p class="hint">L'atelier ajoute toujours : personne fictive et adulte, en pied, pose détendue et souriante, basiques unis, fond simple.
+    Genre « neutre » : une mise en scène vide, sans personne (décrivez la surface : parquet clair, drap en lin…).</p>
     <button type="submit">Créer le modèle</button>
   </form>
 </details>

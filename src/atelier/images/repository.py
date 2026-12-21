@@ -109,14 +109,18 @@ async def db_list_references(conn: _Conn) -> list[ReferenceRow]:
 async def db_get_default_reference(conn: _Conn, gender: str | None) -> ReferenceRow | None:
     """Mannequin par défaut pour un article de ce genre.
 
-    Article mixte ou sans genre : le défaut femme, à défaut le défaut homme (l'atelier
-    vend surtout de la mode femme ; ce repli est volontaire et documenté au ticket).
+    Article neutre : la mise en scène neutre par défaut, jamais une personne. Article
+    femme ou homme : le défaut de ce genre, à défaut celui de l'autre. Article mixte ou
+    sans genre : le défaut femme, à défaut le défaut homme (l'atelier vend surtout de la
+    mode femme ; repli volontaire, documenté au ticket). Une personne n'est jamais
+    remplacée par une mise en scène, ni l'inverse.
     """
+    wanted = ["neutre"] if gender == "neutre" else ["femme", "homme"]
     row = await conn.fetchrow(
-        "SELECT * FROM reference_photos WHERE is_default"
+        "SELECT * FROM reference_photos WHERE is_default AND gender = ANY($2::text[])"
         " ORDER BY gender = $1 DESC, gender = 'femme' DESC LIMIT 1",
-        gender,
-    )
+        gender, wanted,
+    )  # fmt: skip
     return _reference(row) if row else None
 
 

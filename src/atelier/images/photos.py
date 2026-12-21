@@ -70,7 +70,9 @@ async def resolve_delete_candidate_photo(
     return photo
 
 
-GENDERS = ("femme", "homme")
+# « neutre » : pas de personne, une mise en scène (sol, table, drap) où l'article est
+# posé (demande de Gael du 21 décembre 2026).
+GENDERS = ("femme", "homme", "neutre")
 
 
 async def resolve_add_reference(

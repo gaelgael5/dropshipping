@@ -384,3 +384,31 @@ async def test_generation_form_proposes_the_largest_visual(world: World) -> None
     async with world.pool.acquire() as conn:
         form = await db_generation_form(conn, world.candidate_id)
     assert form.source_photo_id == big.id
+
+
+async def test_neutral_reference_lays_the_item_in_the_setting_without_person(
+    world: World,
+) -> None:
+    from atelier.generation.worker import SCENE_INSTRUCTION
+
+    await world.pool.execute("UPDATE reference_photos SET gender = 'neutre'")
+    seen: dict[str, str] = {}
+
+    class Capture(FakeClient):
+        async def edit_image(self, prompt: str, images: list[ImageInput]) -> bytes:
+            seen["prompt"] = prompt
+            return make_image_bytes((80, 120))
+
+    await _request(world)
+    await resolve_run_one_job(world.pool, world.store, factory({"gemini": Capture("gemini", b"")}))
+    assert seen["prompt"].startswith(SCENE_INSTRUCTION.format(n=1))
+    assert "NO person" in seen["prompt"] and seen["prompt"].endswith(PROMPT)
+
+
+async def test_article_gender_accepts_neutral() -> None:
+    from atelier.candidates.fields import CANDIDATE_FIELDS, FieldValueError
+
+    parse = CANDIDATE_FIELDS["gender"].parse
+    assert parse("Neutre") == "neutre" and parse("") is None
+    with pytest.raises(FieldValueError, match="neutre"):
+        parse("enfant")

@@ -337,3 +337,30 @@ async def test_upload_a_photo_for_an_existing_mannequin(
         bad = {"file": ("x.jpg", b"pas une image", "image/jpeg")}
         assert (await c.post(f"/references/templates/{tid}/upload", files=bad)).status_code == 422
         assert (await c.post("/references/templates/999/upload", files=photo)).status_code == 404
+
+
+async def test_neutral_setting_has_no_person_and_is_used_only_for_neutral_articles(
+    migrated_pool: asyncpg.Pool, store: ImageStore
+) -> None:
+    from atelier.images import repository as repo
+    from atelier.images.mannequins import SCENE_FRAME
+
+    await _order(migrated_pool)
+    client = FakeImage(PORTRAIT)
+    make = factory({"gemini": client})
+    scene = await resolve_create_mannequin(
+        migrated_pool, store, make, "Parquet clair", "Parquet en chêne clair", "neutre"
+    )
+    assert client.prompts[-1] == SCENE_FRAME + "Parquet en chêne clair"
+    assert "NO person" in SCENE_FRAME and scene.is_default  # premier neutre : défaut neutre
+    async with migrated_pool.acquire() as conn:
+        # Sans mannequin de personne : un article femme ne prend JAMAIS la mise en scène.
+        assert await repo.db_get_default_reference(conn, "femme") is None
+        neutral = await repo.db_get_default_reference(conn, "neutre")
+    assert neutral is not None and neutral.id == scene.id
+    woman = await resolve_create_mannequin(migrated_pool, store, make, "Léa", "Femme", "femme")
+    async with migrated_pool.acquire() as conn:
+        mixed = await repo.db_get_default_reference(conn, "mixte")
+        still = await repo.db_get_default_reference(conn, "neutre")
+    assert mixed is not None and mixed.id == woman.id
+    assert still is not None and still.id == scene.id

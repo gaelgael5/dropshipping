@@ -64,8 +64,23 @@ EDIT_INSTRUCTION = (
 )
 
 
-def edit_prompt(user_prompt: str, garment_count: int) -> str:
-    return EDIT_INSTRUCTION.format(n=garment_count) + user_prompt
+# Référence « neutre » (décision du 21 décembre 2026) : une mise en scène sans personne ;
+# l'article y est POSÉ, avec la même exigence de fidélité au vêtement d'origine.
+SCENE_INSTRUCTION = (
+    "The first {n} image(s) are product photos of ONE item. The LAST image is an empty"
+    " setting with no person. Create a new photo of EXACTLY this item laid naturally in"
+    " this setting (flat lay or neatly arranged), with NO person, no mannequin, no hands."
+    " Reproduce the item identically: same colour and shade, same material and texture,"
+    " same shape and cut, same proportions, same stitching and every visible detail. Do"
+    " not redesign, simplify, restyle or recolour it. Keep the setting's surface, light"
+    " and atmosphere. Ignore the people and backgrounds of the product photos. Additional"
+    " direction: "
+)
+
+
+def edit_prompt(user_prompt: str, garment_count: int, scene: bool = False) -> str:
+    instruction = SCENE_INSTRUCTION if scene else EDIT_INSTRUCTION
+    return instruction.format(n=garment_count) + user_prompt
 
 
 @dataclass(frozen=True)
@@ -74,6 +89,7 @@ class _Inputs:
     source_path: str | None
     reference_path: str
     other_garment_paths: tuple[str, ...] = ()
+    scene: bool = False  # référence « neutre » : mise en scène sans personne
 
 
 class _JobFailed(Exception):
@@ -86,9 +102,12 @@ async def _db_load_inputs(conn: _Conn, job: repo.Job) -> _Inputs:
     source = await conn.fetchval(
         "SELECT file_path FROM candidate_photos WHERE id = $1", job.source_photo_id
     )
-    reference = await conn.fetchval(
-        "SELECT file_path FROM reference_photos WHERE id = $1", job.reference_id
+    ref_row = await conn.fetchrow(
+        "SELECT file_path, gender FROM reference_photos WHERE id = $1", job.reference_id
     )
+    if ref_row is None:  # FK NOT NULL + RESTRICT : la référence existe toujours
+        raise _JobFailed("mannequin de référence introuvable")
+    reference = str(ref_row["file_path"])
     # Autres vues du même vêtement (dos, détails, matière) : elles aident le modèle à le
     # reproduire fidèlement. Les plus grandes d'abord ; le visuel choisi reste en tête.
     others = await conn.fetch(
@@ -101,7 +120,8 @@ async def _db_load_inputs(conn: _Conn, job: repo.Job) -> _Inputs:
         settings = await db_get_provider(conn, name)
         if settings is not None:
             providers.append(settings)
-    return _Inputs(providers, source, reference, tuple(r["file_path"] for r in others))
+    scene = ref_row["gender"] == "neutre"
+    return _Inputs(providers, source, reference, tuple(r["file_path"] for r in others), scene)
 
 
 def _read(store: ImageStore, relative: str) -> bytes:
@@ -120,7 +140,7 @@ async def _generate(
     garment = [inputs.source_path, *inputs.other_garment_paths]
     images = [ImageInput(await asyncio.to_thread(_read, store, p)) for p in garment]
     images.append(ImageInput(await asyncio.to_thread(_read, store, inputs.reference_path)))
-    prompt = edit_prompt(prompt, len(garment))
+    prompt = edit_prompt(prompt, len(garment), inputs.scene)
     tries: list[dict[str, str]] = []
     for settings in inputs.providers:
         # Bascule sur TOUTE erreur du fournisseur : même une clef refusée chez l'un

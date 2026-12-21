@@ -109,7 +109,8 @@ def _show_list(value: object) -> str:
     return ", ".join(value) if isinstance(value, list) else ""
 
 
-ARTICLE_GENDERS = ("femme", "homme", "mixte")
+# « neutre » : article photographié sans mannequin (posé, à plat), décision du 21/12.
+ARTICLE_GENDERS = ("femme", "homme", "mixte", "neutre")
 
 
 def parse_gender(raw: str) -> object:
@@ -117,7 +118,7 @@ def parse_gender(raw: str) -> object:
     if not value:
         return None
     if value not in ARTICLE_GENDERS:
-        raise FieldValueError("femme, homme ou mixte")
+        raise FieldValueError("femme, homme, mixte ou neutre")
     return value
 
 

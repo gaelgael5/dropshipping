@@ -40,6 +40,14 @@ FRAME = (
 
 _GENDER_EN = {"femme": "A woman. ", "homme": "A man. "}
 
+# Genre « neutre » : une mise en scène SANS personne, où l'article sera posé ensuite.
+SCENE_FRAME = (
+    "Realistic product photography setting with NO person, no mannequin, no hands and no"
+    " clothing: an empty, clean surface ready to receive an item laid on it, seen from"
+    " slightly above, soft natural daylight, gentle shadows, sharp focus, high resolution."
+    " Setting description: "
+)
+
 
 class MannequinError(ValueError):
     """Création refusée ou impossible ; le message se montre tel quel."""
@@ -51,7 +59,7 @@ async def resolve_create_mannequin(
 ) -> repo.ReferenceRow:  # fmt: skip
     text = description.strip()
     if gender not in GENDERS:
-        raise MannequinError("genre : femme ou homme")
+        raise MannequinError("genre : femme, homme ou neutre")
     if not 3 <= len(text) <= MAX_DESCRIPTION:
         raise MannequinError(f"la description doit faire de 3 à {MAX_DESCRIPTION} caractères")
     if not label.strip():
@@ -71,7 +79,8 @@ async def resolve_create_mannequin(
         try:
             client = await client_factory(settings)
             # Le genre choisi est dit explicitement au modèle, avant la description libre.
-            raw = await client.generate_image(FRAME + _GENDER_EN[gender] + text)
+            prompt = SCENE_FRAME + text if gender == "neutre" else FRAME + _GENDER_EN[gender] + text
+            raw = await client.generate_image(prompt)
         except ProviderError as exc:
             failures.append(f"{settings.name} : {exc.kind.value} — {exc.detail}")
             continue

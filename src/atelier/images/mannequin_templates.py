@@ -40,7 +40,7 @@ def _clean(name: object, gender: object, description: object) -> tuple[str, str,
     if not 1 <= len(clean_name) <= 120:
         raise MannequinError("le nom doit faire de 1 à 120 caractères")
     if gender not in GENDERS:
-        raise MannequinError("genre : femme ou homme")
+        raise MannequinError("genre : femme, homme ou neutre")
     if not 3 <= len(text) <= MAX_DESCRIPTION:
         raise MannequinError(f"la description doit faire de 3 à {MAX_DESCRIPTION} caractères")
     return clean_name, str(gender), text
