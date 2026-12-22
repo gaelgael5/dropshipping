@@ -16,8 +16,11 @@ from atelier.articles import repository as repo
 from atelier.capturers.service import resolve_create_capturer
 from atelier.capturers.tracking import period_bounds
 from atelier.config import Settings
+from atelier.images.store import ImageStore
+from atelier.pages.service import IncomingImage, resolve_store_pushed_page
 from tests.capturer_helpers import OWNER_CAPTURER_ID
 from tests.conftest import gerant_cookies
+from tests.images_helpers import make_image_bytes
 
 
 @pytest.fixture
@@ -141,3 +144,43 @@ async def test_old_addresses_redirect(client: httpx.AsyncClient) -> None:
     assert (await client.get("/pages")).headers["location"] == "/"
     old = await client.get("/captures")
     assert old.status_code == 303 and old.headers["location"].startswith("/?start=")
+
+
+def _files(root: Path) -> list[Path]:
+    return [p for p in root.rglob("*") if p.is_file()]
+
+
+async def test_delete_orphan_page_removes_row_images_and_files(
+    client: httpx.AsyncClient, migrated_pool: asyncpg.Pool, tmp_path: Path
+) -> None:
+    store = ImageStore(tmp_path)
+    pushed = await resolve_store_pushed_page(
+        migrated_pool, store, OWNER_CAPTURER_ID, "https://boutique.test/a", "A", "0.4.0",
+        b"<html>a</html>", [IncomingImage(0, "https://cdn/x.jpg", make_image_bytes((30, 20)))],
+    )  # fmt: skip
+    files = _files(tmp_path)
+    assert len(files) == 2  # le document et son image
+    detail = (await client.get(f"/articles/p/{pushed.page_id}")).text
+    assert f'hx-post="/pages/{pushed.page_id}/delete"' in detail
+    response = await client.post(f"/pages/{pushed.page_id}/delete")
+    assert response.status_code == 204 and response.headers["hx-redirect"] == "/"
+    assert await migrated_pool.fetchval("SELECT count(*) FROM pushed_pages") == 0
+    assert await migrated_pool.fetchval("SELECT count(*) FROM pushed_page_images") == 0
+    assert _files(tmp_path) == []
+    assert (await client.post(f"/pages/{pushed.page_id}/delete")).status_code == 404
+
+
+async def test_delete_page_refused_when_linked_or_running(
+    client: httpx.AsyncClient, migrated_pool: asyncpg.Pool
+) -> None:
+    cid = await _candidate(migrated_pool, "Robe", OWNER_CAPTURER_ID, "2027-01-10T10:00Z")
+    linked = await _page(migrated_pool, "https://boutique.test/1", cid)
+    running = await _page(migrated_pool, "https://boutique.test/2")
+    await migrated_pool.execute(
+        "UPDATE pushed_pages SET analysis_status = 'en_cours' WHERE id = $1", running
+    )
+    assert "/delete" not in (await client.get(f"/articles/p/{linked}")).text
+    for page_id in (linked, running):
+        refused = await client.post(f"/pages/{page_id}/delete")
+        assert refused.status_code == 409, page_id
+    assert await migrated_pool.fetchval("SELECT count(*) FROM pushed_pages") == 2

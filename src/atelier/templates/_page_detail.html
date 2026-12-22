@@ -1,5 +1,10 @@
 {# Corps d'une page poussée : écran autonome /pages/{id} ET panneau de détail des Articles. #}
-<div class="page-head"><h1>{{ page.title or page.host }}</h1></div>
+<div class="page-head"><h1>{{ page.title or page.host }}</h1>
+  {% if not page.candidate_id and page.analysis_status != 'en_cours' and page.completion_status != 'en_cours' %}
+  <button type="button" class="danger" hx-post="/pages/{{ page.id }}/delete"
+          hx-confirm="Supprimer cette page poussée et ses images (fichiers compris) ?">Supprimer la page</button>
+  {% endif %}
+</div>
 <p class="small muted">{{ page.url }}<br>Poussée le {{ page.pushed_at.astimezone(paris_tz).strftime("%d/%m/%Y %H:%M") }} par {{ page.capturer_name }}
   — extension {{ page.extension_version or "?" }} — {{ page.image_count }} image(s).</p>
 {% with p=page %}{% include "_page_status.html" %}{% endwith %}

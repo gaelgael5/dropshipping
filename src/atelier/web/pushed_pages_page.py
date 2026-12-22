@@ -13,6 +13,7 @@ from atelier.articles.labels import ANALYSIS_LABELS
 from atelier.capturers.tracking import PERIOD_TZ
 from atelier.images.store import ImageStore
 from atelier.pages.analysis import db_requeue_page
+from atelier.pages.deletion import PageNotDeletableError, PageNotFoundError, resolve_delete_page
 from atelier.pages.service import db_get_page, db_page_images
 from atelier.web.articles_page import article_location
 from atelier.web.templating import templates
@@ -61,6 +62,18 @@ async def relaunch_analysis(request: Request, page_id: int) -> Response:
     # connue, l'analyse aboutit à « déjà connue » sans rien modifier.
     request.app.state.analysis_wakeup.set()
     return Response(status_code=303, headers={"Location": await article_location(request, page_id)})
+
+
+@router.post("/pages/{page_id:int}/delete", response_model=None)
+async def delete_page(request: Request, page_id: int) -> Response:
+    try:
+        await resolve_delete_page(request.app.state.pool, request.app.state.image_store, page_id)
+    except PageNotFoundError:
+        raise HTTPException(status_code=404) from None
+    except PageNotDeletableError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from None
+    # HX-Redirect : appel HTMX, comme la suppression d'une candidate.
+    return Response(status_code=204, headers={"HX-Redirect": "/"})
 
 
 @router.get("/pages/{page_id:int}")

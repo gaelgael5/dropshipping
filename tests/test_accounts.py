@@ -135,6 +135,7 @@ async def test_freelance_sees_only_own_space(
         assert (await app_client.get(path)).status_code == 403, path
     # Le jeton d'un autre capteur n'est pas atteignable en changeant l'adresse.
     assert (await app_client.post(f"/capturers/{other}/token")).status_code == 403
+    assert (await app_client.post("/pages/1/delete")).status_code == 403
 
 
 async def test_freelance_regenerates_own_token_shown_once(
