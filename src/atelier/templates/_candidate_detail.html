@@ -1,0 +1,38 @@
+{# Corps de la fiche : écran autonome /candidates/{id} ET panneau de détail des Articles. #}
+<div class="fiche-head">
+  <h1>{{ candidate.title or "Sans titre" }} <span class="muted">n° {{ candidate.id }}</span></h1>
+  <button type="button" class="danger" hx-post="/candidates/{{ candidate.id }}/delete"
+          hx-confirm="Supprimer cette candidate, ses liens d'achat et ses photos (fichiers compris) ?">
+    Supprimer la candidate</button>
+</div>
+{% with report=None %}{% include "_validation.html" %}{% endwith %}
+
+<section class="capture">
+  <h2>Attributs de vente</h2>
+  {% include "_candidate_category.html" %}
+  <div class="field-grid">
+    {% for name, spec in candidate_fields.items() %}
+    {% with owner="candidates", row_id=candidate.id, shown=spec.display(candidate[spec.column]), error=None, saved=False %}
+    {% include "_field.html" %}
+    {% endwith %}
+    {% endfor %}
+  </div>
+</section>
+
+<section class="capture prep">
+  <h2>Préparation de l'annonce</h2>
+  <p class="muted small">Préremplis par la catégorie lors du premier classement, toujours modifiables.</p>
+  <div class="field-grid">
+    {% for name, spec in prep_fields.items() %}
+    {% with owner="candidates", row_id=candidate.id, shown=spec.display(candidate[spec.column]), error=None, saved=False %}
+    {% include "_field.html" %}
+    {% endwith %}
+    {% endfor %}
+  </div>
+</section>
+
+{% include "_links.html" %}
+{% include "_candidate_photos.html" %}
+{% include "_generation.html" %}
+{% include "_listing.html" %}
+{% include "_source_pages.html" %}

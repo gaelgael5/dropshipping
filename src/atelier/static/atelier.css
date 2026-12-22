@@ -24,7 +24,7 @@ h2 { font-size: 1.1rem; margin: 1.5rem 0 0.75rem; }
 .site-header { padding: 0.75rem 1rem; border-bottom: 1px solid var(--line); background: var(--card); }
 .site-header { display: flex; gap: 1.5rem; align-items: baseline; flex-wrap: wrap; }
 .brand { font-weight: 600; color: inherit; text-decoration: none; }
-.site-nav { display: flex; gap: 1rem; }
+.site-nav { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; }
 .site-nav a { color: var(--muted); text-decoration: none; }
 .site-nav a:hover { color: var(--fg); }
 .user-menu { margin-left: auto; position: relative; }
@@ -186,3 +186,37 @@ details summary { cursor: pointer; list-style: none; }
 .lightbox-bar { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap;
   margin: 0 0 0.4rem; cursor: default; }
 .lightbox-size, .lightbox-status { color: #ddd; }
+
+/* Écran Articles : liste à gauche, détail à droite. Chaque colonne défile seule (la
+   liste reste sous la main pendant qu'on lit une longue fiche) ; sous 60rem, les deux
+   colonnes s'empilent et la page défile normalement. */
+body.wide .content { max-width: none; }
+.articles-layout { display: grid; grid-template-columns: minmax(18rem, 26rem) minmax(0, 1fr); gap: 1rem;
+  align-items: start; }
+.articles-list, .article-detail { max-height: calc(100vh - 5.5rem); overflow-y: auto; }
+.articles-list { display: flex; flex-direction: column; gap: 0.6rem; padding-right: 0.25rem; }
+.article-detail { min-width: 0; }
+.articles-list .capture-row input { flex-basis: 10rem; }
+.list-title { margin: 0.6rem 0 0; display: flex; gap: 0.5rem; align-items: center; }
+.list-filters { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 0.5rem 0.75rem; }
+.list-filters summary { cursor: pointer; color: var(--muted); font-size: 0.9rem; }
+.list-filters .filters { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; margin-top: 0.5rem; }
+.counter { margin: 0.25rem 0 0.6rem; padding-left: 1.1rem; }
+.article-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0.35rem; }
+.article-row > a { display: flex; gap: 0.6rem; padding: 0.45rem; color: inherit; text-decoration: none;
+  background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.article-row > a:hover { border-color: var(--accent); }
+.article-row.is-selected > a { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); background: #f3f6fd; }
+.thumb { flex: none; width: 3.25rem; height: 4.3rem; object-fit: cover; border-radius: 4px; background: #eef1f6; }
+.thumb-empty { display: flex; align-items: center; justify-content: center; font-size: 0.75rem; color: var(--muted); }
+.row-text { display: flex; flex-direction: column; gap: 0.2rem; min-width: 0; }
+.row-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; display: -webkit-box;
+  -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.row-badges { display: flex; flex-wrap: wrap; gap: 0.25rem; }
+#load-more { text-align: center; padding: 0.4rem; }
+.page-status { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.35rem 0; }
+.source-page + .source-page { border-top: 1px solid var(--line); padding-top: 0.5rem; }
+@media (max-width: 60rem) {
+  .articles-layout { grid-template-columns: minmax(0, 1fr); }
+  .articles-list, .article-detail { max-height: none; overflow: visible; }
+}

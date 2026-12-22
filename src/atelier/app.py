@@ -19,6 +19,7 @@ from atelier.vault.cipher import SecretCipher
 from atelier.web import (
     about_page,
     accounts_page,
+    articles_page,
     candidate_page,
     capturers_page,
     captures_page,
@@ -80,6 +81,7 @@ def create_app(settings: Settings, pool: asyncpg.Pool) -> FastAPI:
     app.mount("/static", StaticFiles(directory=_PACKAGE_DIR / "static"), name="static")
     # Une surface = un routeur : pages HTML, API HTTP, et plus tard outils MCP,
     # pour qu'elles évoluent (auth, préfixe, format d'erreur) indépendamment.
+    app.include_router(articles_page.router)
     app.include_router(pages.router)
     app.include_router(candidate_page.router)
     app.include_router(categories_page.router)

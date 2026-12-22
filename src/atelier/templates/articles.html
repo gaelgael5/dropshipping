@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Articles — Atelier d'annonces{% endblock %}
+{% block body_class %}wide{% endblock %}
+{% block content %}
+<div class="articles-layout">
+  <aside class="articles-list" aria-label="Liste des articles">
+    <form method="post" action="/capture" class="capture-form">
+      <label for="capture-url" class="small muted">Capturer un article par son URL</label>
+      <div class="capture-row">
+        <input id="capture-url" name="url" type="text" inputmode="url" autocomplete="off"
+               placeholder="https://…" value="{{ submitted or '' }}" required>
+        <button type="submit">Capturer</button>
+      </div>
+    </form>
+    {% if error %}<p class="msg msg-error" role="alert">{{ error }}</p>{% endif %}
+    {% if flash %}<p class="msg msg-ok" role="status">{{ flash }}</p>{% endif %}
+
+    <details class="list-filters"{% if filters.start or filters.end or filters.capturer or filters.error %} open{% endif %}>
+      <summary>Filtres et compteur par capteur</summary>
+      <form method="get" action="/" class="filters">
+        <label>Du <input type="date" name="start" value="{{ filters.start }}"></label>
+        <label>au <input type="date" name="end" value="{{ filters.end }}"></label>
+        <label>Capteur
+          <select name="capturer">
+            <option value="">Tous</option>
+            {% for k in capturers %}<option value="{{ k.id }}"{% if k.id|string == filters.capturer %} selected{% endif %}>{{ k.name }}{% if k.disabled_at %} (désactivé){% endif %}</option>{% endfor %}
+          </select>
+        </label>
+        <button type="submit">Filtrer</button>
+        <a class="small" href="/?start={{ month.start }}&end={{ month.end }}">Mois en cours</a>
+        {% if filters.start or filters.end or filters.capturer %}<a class="small" href="/">Tout afficher</a>{% endif %}
+      </form>
+      {% if filters.error %}<p class="msg msg-error" role="alert">{{ filters.error }}</p>{% endif %}
+      <p class="small muted">Candidates créées {% if filters.start or filters.end %}sur la période{% else %}depuis le début{% endif %}
+        (une recapture d'un article déjà connu n'est pas comptée) :</p>
+      <ul class="counter">
+        {% for k in counts %}<li>{{ k.name }}{% if k.disabled %} <span class="badge">désactivé</span>{% endif %} : <strong>{{ k.created }}</strong></li>
+        {% else %}<li class="muted">aucune</li>{% endfor %}
+      </ul>
+      {% if filters.start and filters.end %}
+      <a class="button secondary small" href="/captures/export.csv?{{ filters.qs() }}">Exporter le compteur (CSV)</a>
+      {% else %}<p class="small muted">Choisissez une période pour exporter le compteur.</p>{% endif %}
+    </details>
+
+    {% if orphans %}
+    <h2 class="list-title">À traiter <span class="badge badge-err">{{ orphans|length }}</span></h2>
+    <p class="small muted">Pages poussées qui n'ont pas encore donné d'article.</p>
+    <ul class="article-rows">
+      {% for p in orphans %}
+      <li class="article-row{% if selected == ('p', p.id) %} is-selected{% endif %}">
+        <a href="/?{{ filters.qs(p=p.id) }}" hx-get="/articles/p/{{ p.id }}" hx-target="#article-detail"
+           hx-push-url="/?{{ filters.qs(p=p.id) }}">
+          <span class="thumb thumb-empty" aria-hidden="true">page</span>
+          <span class="row-text">
+            <span class="row-title">{{ p.title or p.url }}</span>
+            <span class="small muted">{{ p.host }} · {{ p.pushed_at.astimezone(paris_tz).strftime("%d/%m %H:%M") }} · {{ p.capturer_name }}</span>
+            <span><span class="badge {{ 'badge-err' if p.analysis_status in analysis_alerts else '' }}">{{ analysis_labels[p.analysis_status] }}</span></span>
+          </span>
+        </a>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+
+    <h2 class="list-title">Articles</h2>
+    {% if rows %}
+    <ul class="article-rows" id="article-rows">
+      {% include "_article_rows.html" %}
+    </ul>
+    {% else %}
+    <p class="empty">{% if filters.start or filters.end or filters.capturer %}Aucun article pour ces filtres.{% else %}Aucun article pour l'instant : poussez une page avec l'extension ou collez une URL ci-dessus.{% endif %}</p>
+    {% endif %}
+  </aside>
+
+  <section id="article-detail" class="article-detail" aria-live="polite">
+    {% if selected and selected[0] == "c" %}{% include "_candidate_detail.html" %}
+    {% elif selected and selected[0] == "p" %}{% include "_page_detail.html" %}
+    {% else %}
+    <p class="empty">{% if detail_missing %}Cet article n'existe plus.{% else %}Cliquez sur un article de la liste pour voir sa fiche.{% endif %}</p>
+    {% endif %}
+  </section>
+</div>
+<script src="{{ url_for('static', path='articles.js') }}?v={{ asset_v['articles.js'] }}" defer></script>
+{% endblock %}

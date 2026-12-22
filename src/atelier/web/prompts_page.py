@@ -10,6 +10,7 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from atelier.completion.worker import db_requeue_completion
 from atelier.prompts import service as prompts
 from atelier.reading.service import ReadingConfigError, db_list_configs
+from atelier.web.articles_page import article_location
 from atelier.web.templating import templates
 
 router = APIRouter(tags=["prompts"], default_response_class=HTMLResponse)
@@ -113,4 +114,4 @@ async def relaunch_completion(request: Request, page_id: int) -> Response:
         if not await db_requeue_completion(conn, page_id):
             raise HTTPException(status_code=409)
     request.app.state.completion_wakeup.set()
-    return Response(status_code=303, headers={"Location": "/pages"})
+    return Response(status_code=303, headers={"Location": await article_location(request, page_id)})

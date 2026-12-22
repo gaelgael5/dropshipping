@@ -11,7 +11,7 @@ from pydantic import SecretStr
 from atelier.app import create_app
 from atelier.capturers.service import resolve_seed_owner_token
 from atelier.config import Settings
-from atelier.web.pages import PAGE_SIZE
+from atelier.web.articles_page import PAGE_SIZE
 from tests.conftest import gerant_cookies
 
 TOKEN = "jeton-de-capture-9Qx"
@@ -113,9 +113,9 @@ async def test_queue_without_candidates_shows_empty_state_and_form(
 ) -> None:
     page = await client.get("/")
     assert page.status_code == 200
-    assert "Aucune candidate pour l'instant" in page.text
+    assert "Aucun article pour l'instant" in page.text
     assert 'name="url"' in page.text
-    assert "<table" not in page.text
+    assert 'class="article-row' not in page.text
 
 
 async def test_form_capture_redirects_and_queue_lists_candidate(
@@ -123,11 +123,12 @@ async def test_form_capture_redirects_and_queue_lists_candidate(
 ) -> None:
     response = await client.post("/capture", data={"url": "https://shein.com/x-p-7.html"})
     assert response.status_code == 303
-    assert response.headers["location"].startswith("/?capture=created&highlight=")
+    assert response.headers["location"].startswith("/?capture=created&c=")
     page = await client.get(response.headers["location"])
     assert "Candidate créée." in page.text
     assert "shein.com" in page.text
-    assert 'class="highlight"' in page.text
+    # La candidate capturée est sélectionnée et sa fiche ouverte dans le panneau.
+    assert "article-row is-selected" in page.text and "Attributs de vente" in page.text
 
 
 async def test_form_capture_known_url_says_already_captured(client: httpx.AsyncClient) -> None:
@@ -153,12 +154,12 @@ async def test_queue_pages_rows_instead_of_loading_whole_table(
         "INSERT INTO candidates (title) VALUES ($1)", [(f"Article {n}",) for n in range(total)]
     )
     page = await client.get("/")
-    assert page.text.count('<tr id="candidate-') == PAGE_SIZE
+    assert page.text.count('<li class="article-row') == PAGE_SIZE
     assert f"Article {total - 1}" in page.text  # la plus récente d'abord
     assert "Article 0<" not in page.text
-    marker = 'hx-get="/candidates/rows?before='
+    marker = 'hx-get="/articles/rows?before='
     before = page.text.split(marker)[1].split('"')[0]
-    more = await client.get(f"/candidates/rows?before={before}")
-    assert more.text.count('<tr id="candidate-') == 7
+    more = await client.get(f"/articles/rows?before={before}")
+    assert more.text.count('<li class="article-row') == 7
     assert "Article 0" in more.text
     assert "load-more" not in more.text

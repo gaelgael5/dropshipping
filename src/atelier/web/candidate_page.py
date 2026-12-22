@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 
+from atelier.articles.repository import db_pages_of_candidate
 from atelier.candidates.fiche import (
     LinkAlreadyAttachedError,
     NotFoundError,
@@ -54,8 +55,8 @@ async def _fiche_or_404(request: Request, candidate_id: int) -> dict[str, object
     }
 
 
-@router.get("/candidates/{candidate_id}")
-async def show_candidate(request: Request, candidate_id: int) -> HTMLResponse:
+async def candidate_context(request: Request, candidate_id: int) -> dict[str, object]:
+    """Tout ce qu'affiche la fiche : écran autonome ET panneau de détail des Articles."""
     context = await _fiche_or_404(request, candidate_id)
     context["candidate_id"] = candidate_id
     context["photos"] = await photos_view(request, candidate_id)
@@ -64,6 +65,14 @@ async def show_candidate(request: Request, candidate_id: int) -> HTMLResponse:
     context["proposal"] = []
     context.update(await generation_context(request, candidate_id))
     context.update(await listing_context(request, candidate_id))
+    async with request.app.state.pool.acquire() as conn:
+        context["source_pages"] = await db_pages_of_candidate(conn, candidate_id)
+    return context
+
+
+@router.get("/candidates/{candidate_id}")
+async def show_candidate(request: Request, candidate_id: int) -> HTMLResponse:
+    context = await candidate_context(request, candidate_id)
     return templates.TemplateResponse(request, "candidate.html", context)
 
 

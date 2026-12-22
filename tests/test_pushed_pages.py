@@ -190,8 +190,9 @@ async def test_document_is_served_sandboxed_with_local_images(
     assert "cdn.boutique.test" not in doc.text and "/media/pages/" in doc.text
     page = await client.get(f"/pages/{page_id}")
     assert 'sandbox title="Page poussée"' in page.text and "Lina" in page.text
-    listing = await client.get("/pages")
-    assert f'href="/pages/{page_id}"' in listing.text and 'href="/pages"' in listing.text
+    listing = await client.get("/")
+    assert f'hx-get="/articles/p/{page_id}"' in listing.text
+    assert f'href="/?p={page_id}"' in page.text  # retour à la liste, page sélectionnée
 
 
 async def test_unknown_page_is_404(client: httpx.AsyncClient) -> None:

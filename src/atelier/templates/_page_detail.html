@@ -1,0 +1,14 @@
+{# Corps d'une page poussée : écran autonome /pages/{id} ET panneau de détail des Articles. #}
+<div class="page-head"><h1>{{ page.title or page.host }}</h1></div>
+<p class="small muted">{{ page.url }}<br>Poussée le {{ page.pushed_at.astimezone(paris_tz).strftime("%d/%m/%Y %H:%M") }} par {{ page.capturer_name }}
+  — extension {{ page.extension_version or "?" }} — {{ page.image_count }} image(s).</p>
+{% with p=page %}{% include "_page_status.html" %}{% endwith %}
+{% if page.candidate_id %}<p><a href="/?c={{ page.candidate_id }}">Voir la fiche de l'article →</a></p>{% endif %}
+{# sandbox vide : aucun script, origine opaque. Les en-têtes du document l'imposent aussi. #}
+<iframe class="pushed-page" src="/pages/{{ page.id }}/document" sandbox title="Page poussée"></iframe>
+{% if images %}
+<h2>Images de la page</h2>
+<ul class="photo-grid">
+  {% for url in images %}<li class="photo-card"><img src="{{ url }}" alt="Image {{ loop.index }}" loading="lazy"></li>{% endfor %}
+</ul>
+{% endif %}

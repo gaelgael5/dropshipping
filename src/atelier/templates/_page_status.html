@@ -1,0 +1,21 @@
+{# État d'une page poussée (analyse puis complétion IA) et ses relances. Attend « p ». #}
+<div class="page-status">
+  <span class="small muted">Analyse</span>
+  <span class="badge {{ 'badge-ok' if p.analysis_status == 'annonce_creee' else ('badge-err' if p.analysis_status in analysis_alerts else '') }}">{{ analysis_labels[p.analysis_status] }}</span>
+  {% if p.analysis_status != 'en_cours' %}
+  <form method="post" action="/pages/{{ p.id }}/analyse"><button type="submit" class="link">Relancer l'analyse</button></form>
+  {% endif %}
+  {% if p.analysis_detail %}<span class="small muted">— {{ p.analysis_detail }}</span>{% endif %}
+</div>
+{% if p.candidate_id %}
+<div class="page-status">
+  <span class="small muted">Complétion IA</span>
+  {% if p.completion_status %}
+  <span class="badge {{ 'badge-ok' if p.completion_status == 'faite' else ('badge-err' if p.completion_status == 'erreur' else '') }}">{{ completion_labels[p.completion_status] }}</span>
+  {% else %}<span class="small muted">jamais lancée</span>{% endif %}
+  {% if p.completion_status != 'en_cours' %}
+  <form method="post" action="/pages/{{ p.id }}/completion"><button type="submit" class="link">{{ "Relancer" if p.completion_status else "Lancer" }} la complétion</button></form>
+  {% endif %}
+  {% if p.completion_detail %}<span class="small muted">— {{ p.completion_detail }}</span>{% endif %}
+</div>
+{% endif %}

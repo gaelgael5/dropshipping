@@ -346,9 +346,10 @@ async def test_prompts_page_create_version_activate_and_link_site(
         page = (await c.get("/prompts")).text
         assert HOST in page and "Version 2" in page and "active" in page
         assert await migrated_pool.fetchval("SELECT prompt_id FROM site_prompts") == pid
-        travaux = (await c.get("/pages")).text
-        assert "Complétion IA" in travaux and f'action="/pages/{page_id}/completion"' in travaux
-        assert (await c.post(f"/pages/{page_id}/completion")).status_code == 303
+        panel = (await c.get(f"/articles/p/{page_id}")).text
+        assert "Complétion IA" in panel and f'action="/pages/{page_id}/completion"' in panel
+        relaunched = await c.post(f"/pages/{page_id}/completion")
+        assert relaunched.status_code == 303 and relaunched.headers["location"].startswith("/?")
         assert (await _page(migrated_pool, page_id))["completion_status"] == "en_attente"
         assert (await c.post("/pages/999/completion")).status_code == 409
         refused = await c.post(f"/prompts/{pid}/delete")

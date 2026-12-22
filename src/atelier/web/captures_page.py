@@ -12,8 +12,6 @@ from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
 from atelier.capturers import tracking
-from atelier.capturers.service import db_list_capturers
-from atelier.web.templating import templates
 
 router = APIRouter(tags=["captures"], default_response_class=HTMLResponse)
 
@@ -43,35 +41,6 @@ def _parse_filters(start: str, end: str, capturer: str) -> _Filters:
             end_d, start_d, capturer_id, "Dates inversées : période remise dans l'ordre."
         )
     return _Filters(start_d, end_d, capturer_id)
-
-
-@router.get("/captures")
-async def show_captures(
-    request: Request,
-    start: Annotated[str, Query()] = "",
-    end: Annotated[str, Query()] = "",
-    capturer: Annotated[str, Query()] = "",
-) -> HTMLResponse:
-    filters = _parse_filters(start, end, capturer)
-    async with request.app.state.pool.acquire() as conn:
-        rows = await tracking.db_list_captures(
-            conn, filters.start, filters.end, filters.capturer_id
-        )
-        counts = await tracking.db_count_by_capturer(
-            conn, filters.start, filters.end, filters.capturer_id
-        )
-        capturers = await db_list_capturers(conn)
-    context = {
-        "filters": filters,
-        "rows": rows,
-        "counts": counts,
-        "total": sum(c.created for c in counts),
-        "capturers": capturers,
-        "truncated": len(rows) >= tracking.MAX_ROWS,
-        "max_rows": tracking.MAX_ROWS,
-        "tz": tracking.PERIOD_TZ,
-    }
-    return templates.TemplateResponse(request, "captures.html", context)
 
 
 @router.get("/captures/export.csv", response_model=None)

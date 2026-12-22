@@ -1,0 +1,14 @@
+{# Pages poussées par l'extension pour cette candidate (ex-écran Travaux). #}
+{% if source_pages %}
+<section class="capture">
+  <h2>Pages source</h2>
+  {% for p in source_pages %}
+  <div class="source-page">
+    <p class="small"><a href="/pages/{{ p.id }}">{{ p.title or p.url }}</a> — {{ p.host }} ·
+      poussée le {{ p.pushed_at.astimezone(paris_tz).strftime("%d/%m/%Y %H:%M") }} par {{ p.capturer_name }}
+      · {{ p.image_count }} image(s)</p>
+    {% include "_page_status.html" %}
+  </div>
+  {% endfor %}
+</section>
+{% endif %}

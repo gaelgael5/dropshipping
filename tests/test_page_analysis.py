@@ -223,14 +223,15 @@ async def test_travaux_page_shows_state_and_relaunches(
     store = ImageStore(tmp_path)
     page_id = await _push(migrated_pool, store)
     await analysis.resolve_analyse_next(migrated_pool, store)
-    page = (await client.get("/pages")).text
-    assert (
-        "Travaux" in page
-        and "site non paramétré" in page
-        and f'action="/pages/{page_id}/analyse"' in page
-    )
+    assert (await client.get("/pages")).headers["location"] == "/"
+    # Page sans candidate : dans le bloc « À traiter » de la liste, détail dans le panneau.
+    page = (await client.get("/")).text
+    assert "À traiter" in page and "site non paramétré" in page
+    assert f'hx-get="/articles/p/{page_id}"' in page
+    panel = (await client.get(f"/articles/p/{page_id}")).text
+    assert f'action="/pages/{page_id}/analyse"' in panel
     relaunched = await client.post(f"/pages/{page_id}/analyse")
-    assert relaunched.status_code == 303
+    assert relaunched.status_code == 303 and relaunched.headers["location"] == f"/?p={page_id}"
     assert (await _page(migrated_pool, page_id))["analysis_status"] == "en_attente"
     assert (await client.post("/pages/999/analyse")).status_code == 404
 

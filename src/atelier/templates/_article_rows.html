@@ -1,0 +1,28 @@
+{% for row in rows %}
+<li class="article-row{% if selected == ('c', row.id) %} is-selected{% endif %}" id="article-{{ row.id }}">
+  <a href="/?{{ filters.qs(c=row.id) }}" hx-get="/articles/c/{{ row.id }}" hx-target="#article-detail"
+     hx-push-url="/?{{ filters.qs(c=row.id) }}">
+    {% if row.thumb %}<img class="thumb" src="/media/{{ row.thumb }}" alt="" loading="lazy">
+    {% else %}<span class="thumb thumb-empty" aria-hidden="true">—</span>{% endif %}
+    <span class="row-text">
+      <span class="row-title">{% if row.title %}{{ row.title }}{% else %}<span class="muted">Sans titre</span>{% endif %}</span>
+      <span class="small muted">{{ row.host or "—" }} · {{ row.captured_at.astimezone(paris_tz).strftime("%d/%m %H:%M") }}{% if row.capturer_name %} · {{ row.capturer_name }}{% endif %}</span>
+      <span class="row-badges">
+        <span class="badge">{{ row.status }}</span>
+        {% if row.category_label %}<span class="badge">{{ row.category_label }}</span>{% else %}<span class="badge badge-err">non classée</span>{% endif %}
+        {% if row.analysis_status and row.analysis_status in analysis_alerts %}<span class="badge badge-err">{{ analysis_labels[row.analysis_status] }}</span>{% endif %}
+        {% if row.completion_status in ("en_attente", "en_cours") %}<span class="badge">IA {{ completion_labels[row.completion_status] }}</span>
+        {% elif row.completion_status == "erreur" %}<span class="badge badge-err">IA en erreur</span>{% endif %}
+        {% if row.missing %}<span class="badge badge-err" title="Manque : {{ row.missing | join(', ') }}">incomplète</span>{% endif %}
+      </span>
+    </span>
+  </a>
+</li>
+{% endfor %}
+{% if next_before %}
+<li id="load-more">
+  {# Suite chargée à la demande : la page ne porte jamais la table entière. #}
+  <button type="button" class="secondary" hx-get="/articles/rows?{{ filters.qs(before=next_before) }}"
+          hx-target="#load-more" hx-swap="outerHTML">Afficher les suivants</button>
+</li>
+{% endif %}

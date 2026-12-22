@@ -117,17 +117,21 @@ async def test_page_lists_captures_and_counter(
     await _capture_at(
         migrated_pool, OWNER_CAPTURER_ID, "https://temu.com/p/8.html", "2027-01-08T10:00Z"
     )
-    page = await client.get("/captures", params={"start": "2027-01-01", "end": "2027-01-31"})
+    # L'ancien écran Captures redirige vers les Articles filtrés sur la période.
+    old = await client.get("/captures", params={"start": "2027-01-01", "end": "2027-01-31"})
+    assert old.status_code == 303
+    assert old.headers["location"] == "/?start=2027-01-01&end=2027-01-31"
+    page = await client.get(old.headers["location"])
     assert page.status_code == 200
-    assert 'href="/captures"' in page.text
-    assert "Candidates créées par capteur" in page.text and "incomplète" in page.text
+    assert "compteur par capteur" in page.text and "incomplète" in page.text
     assert "Manque : titre, prix, photos" in page.text
+    assert "/captures/export.csv?start=2027-01-01&amp;end=2027-01-31" in page.text
 
 
 async def test_page_says_when_period_has_no_capture(client: httpx.AsyncClient) -> None:
-    page = await client.get("/captures", params={"start": "2027-01-01", "end": "2027-01-31"})
-    assert "Aucune capture du 01/01/2027 au 31/01/2027" in page.text
-    assert "<table" not in page.text
+    page = await client.get("/", params={"start": "2027-01-01", "end": "2027-01-31"})
+    assert "Aucun article pour ces filtres" in page.text
+    assert 'class="article-row' not in page.text
 
 
 @pytest.mark.parametrize(
@@ -141,7 +145,7 @@ async def test_page_says_when_period_has_no_capture(client: httpx.AsyncClient) -
 async def test_page_bad_filters_show_message(
     client: httpx.AsyncClient, params: dict[str, str], message: str
 ) -> None:
-    page = await client.get("/captures", params=params)
+    page = await client.get("/", params=params)
     assert page.status_code == 200 and message in page.text
 
 

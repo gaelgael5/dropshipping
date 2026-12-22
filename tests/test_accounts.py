@@ -128,7 +128,10 @@ async def test_freelance_sees_only_own_space(
     assert space.status_code == 200 and "a-robe" in space.text and "a-jupe" not in space.text
     assert "Mon espace" in space.text and "/secrets" not in space.text  # menu réduit
     assert (await app_client.get("/extension")).status_code == 200
-    for path in ("/", "/pages", "/pages/1", "/capturers", "/secrets", "/comptes", "/media/x.jpg"):
+    for path in (
+        "/", "/pages", "/pages/1", "/capturers", "/secrets", "/comptes", "/media/x.jpg",
+        "/articles/c/1", "/articles/p/1", "/articles/rows?before=9",
+    ):  # fmt: skip
         assert (await app_client.get(path)).status_code == 403, path
     # Le jeton d'un autre capteur n'est pas atteignable en changeant l'adresse.
     assert (await app_client.post(f"/capturers/{other}/token")).status_code == 403

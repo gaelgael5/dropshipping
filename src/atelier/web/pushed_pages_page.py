@@ -1,4 +1,4 @@
-"""Travaux (pages poussées et état de leur analyse), et affichage SANS DANGER d'une page
+"""Pages poussées (relance de l'analyse, écran autonome), et affichage SANS DANGER d'une page
 venue d'un site tiers."""
 
 from __future__ import annotations
@@ -9,10 +9,12 @@ import html as html_lib
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import HTMLResponse, Response
 
+from atelier.articles.labels import ANALYSIS_LABELS
 from atelier.capturers.tracking import PERIOD_TZ
 from atelier.images.store import ImageStore
 from atelier.pages.analysis import db_requeue_page
-from atelier.pages.service import db_get_page, db_list_pages, db_page_images
+from atelier.pages.service import db_get_page, db_page_images
+from atelier.web.articles_page import article_location
 from atelier.web.templating import templates
 
 router = APIRouter(tags=["pages"], default_response_class=HTMLResponse)
@@ -46,19 +48,7 @@ def rewrite_images(document: str, images: list[tuple[str, str]]) -> str:
     return document
 
 
-STATUS_LABELS = {
-    "en_attente": "en attente", "en_cours": "en cours",
-    "site_non_parametre": "site non paramétré", "page_modifiee": "page modifiée",
-    "annonce_creee": "annonce créée", "deja_connue": "déjà connue", "erreur": "erreur",
-}  # fmt: skip
-
-
-@router.get("/pages")
-async def list_pages(request: Request) -> HTMLResponse:
-    async with request.app.state.pool.acquire() as conn:
-        pages = await db_list_pages(conn)
-    context = {"pages": pages, "labels": STATUS_LABELS, "tz": PERIOD_TZ}
-    return templates.TemplateResponse(request, "pushed_pages.html", context)
+STATUS_LABELS = ANALYSIS_LABELS
 
 
 @router.post("/pages/{page_id:int}/analyse", response_model=None)
@@ -70,7 +60,7 @@ async def relaunch_analysis(request: Request, page_id: int) -> Response:
     # Une page déjà « annonce créée » relancée ne crée pas de doublon : l'URL est
     # connue, l'analyse aboutit à « déjà connue » sans rien modifier.
     request.app.state.analysis_wakeup.set()
-    return Response(status_code=303, headers={"Location": "/pages"})
+    return Response(status_code=303, headers={"Location": await article_location(request, page_id)})
 
 
 @router.get("/pages/{page_id:int}")
