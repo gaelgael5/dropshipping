@@ -138,6 +138,40 @@ async def test_known_url_is_already_known_and_unchanged(
     assert await migrated_pool.fetchval("SELECT title FROM candidates") == "Corrigé à la main"
 
 
+async def test_known_url_pushed_again_adds_only_missing_photos(
+    migrated_pool: asyncpg.Pool, store: ImageStore
+) -> None:
+    # Cas réel : une première poussée (ancienne extension) n'avait qu'une grande photo.
+    await _configure(migrated_pool)
+    lina, _ = await resolve_create_capturer(migrated_pool, "Lina")
+    images = [
+        IncomingImage(i, src, make_image_bytes((30 + 10 * i, 20)))
+        for i, src in enumerate((G1, G2, SUGG))
+    ]
+    one_photo = HTML.replace(f'<img src="{G2}">', "")
+    await resolve_store_pushed_page(
+        migrated_pool, store, lina, URL, "Robe", "0.3.0", one_photo.encode(), images
+    )
+    await analysis.resolve_analyse_next(migrated_pool, store)
+    await migrated_pool.execute("UPDATE candidates SET title = 'Corrigé à la main'")
+    second = await _push(migrated_pool, store, name="Noé")
+    await analysis.resolve_analyse_next(migrated_pool, store)
+    page = await _page(migrated_pool, second)
+    assert page["analysis_status"] == "deja_connue"
+    assert "1 photo ajoutée" in page["analysis_detail"]
+    widths = await migrated_pool.fetch(
+        "SELECT width FROM candidate_photos WHERE candidate_id = $1 ORDER BY id",
+        page["candidate_id"],
+    )
+    assert [w["width"] for w in widths] == [30, 40]  # l'existante d'abord, sans doublon
+    assert await migrated_pool.fetchval("SELECT title FROM candidates") == "Corrigé à la main"
+    # Repoussée une troisième fois : plus rien ne manque, rien n'est ajouté.
+    third = await _push(migrated_pool, store, name="Ana")
+    await analysis.resolve_analyse_next(migrated_pool, store)
+    assert "ajoutée" not in (await _page(migrated_pool, third))["analysis_detail"]
+    assert await migrated_pool.fetchval("SELECT count(*) FROM candidate_photos") == 2
+
+
 async def test_relaunch_after_configuring_creates_listing_and_never_duplicates(
     migrated_pool: asyncpg.Pool, store: ImageStore
 ) -> None:

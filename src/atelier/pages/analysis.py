@@ -19,6 +19,7 @@ import structlog
 
 from atelier.candidates.capture import resolve_capture
 from atelier.candidates.capture_photos import IncomingPhoto
+from atelier.candidates.photo_topup import resolve_add_missing_photos
 from atelier.candidates.url_normalizer import InvalidUrlError
 from atelier.images.store import ImageStore
 from atelier.pages.reading import db_page_image_list
@@ -114,17 +115,22 @@ async def _analyse(pool: asyncpg.Pool, store: ImageStore, claim: _Claim) -> None
         for p in result.photo_positions
     ]
     # Même chemin que la capture enrichie : attribution au capteur qui a poussé la page,
-    # normalisation d'URL, et « une URL déjà connue ne crée ni ne modifie rien ».
+    # normalisation d'URL, et « une URL déjà connue ne crée ni ne modifie rien »
+    # (sauf le complément de photos ci-dessous).
     capture = await resolve_capture(pool, store, claim.capturer_id, details, photos)
     if capture.created:
         await _db_keep_source(pool, capture.candidate_id, details.title, result.source_text)
         await _db_finish(pool, claim, "annonce_creee", None, stored.version, capture.candidate_id)
         await _db_queue_completion(pool, claim)
     else:
+        # Article déjà connu : rien n'est modifié, mais les visuels qui manquent à la
+        # fiche sont ajoutés (décision de Gael, voir candidates/photo_topup.py).
+        added = await resolve_add_missing_photos(pool, store, capture.candidate_id, photos)
         by = f" par {capture.first_capturer}" if capture.first_capturer else ""
+        more = f" ; {added} photo{'s' if added > 1 else ''} ajoutée{'s' if added > 1 else ''}"
         await _db_finish(
-            pool, claim, "deja_connue", f"article déjà capturé{by}", stored.version,
-            capture.candidate_id,
+            pool, claim, "deja_connue", f"article déjà capturé{by}{more if added else ''}",
+            stored.version, capture.candidate_id,
         )  # fmt: skip
 
 
