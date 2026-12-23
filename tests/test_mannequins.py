@@ -32,8 +32,16 @@ class FakeImage:
     answer: object
     prompts: list[str] = field(default_factory=list)
 
+    edits: list[tuple[str, list[bytes]]] = field(default_factory=list)
+
     async def generate_image(self, prompt: str) -> bytes:
         self.prompts.append(prompt)
+        if isinstance(self.answer, Exception):
+            raise self.answer
+        return self.answer  # type: ignore[return-value]
+
+    async def edit_image(self, prompt: str, images: list[Any]) -> bytes:
+        self.edits.append((prompt, [i.data for i in images]))
         if isinstance(self.answer, Exception):
             raise self.answer
         return self.answer  # type: ignore[return-value]
@@ -364,3 +372,29 @@ async def test_neutral_setting_has_no_person_and_is_used_only_for_neutral_articl
         still = await repo.db_get_default_reference(conn, "neutre")
     assert mixed is not None and mixed.id == woman.id
     assert still is not None and still.id == scene.id
+
+
+async def test_template_next_photo_is_same_person_and_place_from_existing_photo(
+    migrated_pool: asyncpg.Pool, store: ImageStore
+) -> None:
+    from atelier.images import mannequin_templates as tpl
+    from atelier.images.mannequins import FRAME, PERSONA_INSTRUCTION, PERSONA_SCENE_INSTRUCTION
+
+    await _order(migrated_pool)
+    client = FakeImage(PORTRAIT)
+    make = factory({"gemini": client})
+    tid = await tpl.resolve_create_template(migrated_pool, "Chloé", "femme", "Femme 35 ans")
+    first = await tpl.resolve_generate_from_template(migrated_pool, store, make, tid)
+    # Première photo du profil : créée d'après le texte seul.
+    assert client.prompts == [FRAME + "A woman. Femme 35 ans"] and client.edits == []
+    second = await tpl.resolve_generate_from_template(migrated_pool, store, make, tid)
+    # Suivantes : à partir de la photo du profil, même personne, même lieu, pose voisine.
+    prompt, images = client.edits[-1]
+    assert prompt == PERSONA_INSTRUCTION + "Femme 35 ans" and len(client.prompts) == 1
+    assert images == [store.resolve(first.file_path).read_bytes()]
+    assert second.label == "Chloé — n° 2"
+    assert "same place" in PERSONA_INSTRUCTION and "slightly different" in PERSONA_INSTRUCTION
+    sid = await tpl.resolve_create_template(migrated_pool, "Parquet", "neutre", "Parquet clair")
+    await tpl.resolve_generate_from_template(migrated_pool, store, make, sid)
+    await tpl.resolve_generate_from_template(migrated_pool, store, make, sid)
+    assert client.edits[-1][0] == PERSONA_SCENE_INSTRUCTION + "Parquet clair"

@@ -12,7 +12,7 @@ from atelier.generation.order import db_get_order
 from atelier.images import repository as repo
 from atelier.images.photos import GENDERS, resolve_add_reference
 from atelier.images.store import ImageStore
-from atelier.providers.base import ProviderClient
+from atelier.providers.base import ImageInput, ProviderClient
 from atelier.providers.errors import ProviderError
 from atelier.providers.registry import ProviderSettings, db_get_provider
 
@@ -49,6 +49,27 @@ SCENE_FRAME = (
 )
 
 
+# Profil cohérent (demande de Gael, 23 décembre 2026) : un modèle comme « Chloé » est UNE
+# personne. Ses photos suivantes partent d'une photo existante du profil : même visage,
+# même lieu (on se photographie toujours au même endroit), mais pose légèrement
+# différente, car personne ne reprend exactement la même position. Généré d'après le
+# seul texte, chaque nouveau « Chloé » serait une autre femme dans un autre décor.
+PERSONA_INSTRUCTION = (
+    "The image shows a FICTIONAL ADULT person. Create a NEW photo of this exact same person"
+    " (same face, hair, skin tone and body) in the same place: same room, same background,"
+    " same decor, same light and same camera distance, as if taken a few minutes later."
+    " The pose must be slightly different and natural (head angle, arms, hands, weight on"
+    " the other leg), never an exact copy and never a dramatic change. Full body, feet"
+    " visible, warm genuine smile, face fully visible. Person description: "
+)
+PERSONA_SCENE_INSTRUCTION = (
+    "The image shows an empty product photography setting with NO person. Create a NEW"
+    " photo of the same place: same surface, same decor, same light, with a very slightly"
+    " different camera angle or framing, still with NO person, no hands and no item."
+    " Setting description: "
+)
+
+
 class MannequinError(ValueError):
     """Création refusée ou impossible ; le message se montre tel quel."""
 
@@ -56,7 +77,9 @@ class MannequinError(ValueError):
 async def resolve_create_mannequin(
     pool: asyncpg.Pool, store: ImageStore, client_factory: ClientFactory, label: str,
     description: str, gender: str, template_id: int | None = None,
+    anchor: bytes | None = None,
 ) -> repo.ReferenceRow:  # fmt: skip
+    """Crée une photo de mannequin ; `anchor` = photo du même profil à prolonger."""
     text = description.strip()
     if gender not in GENDERS:
         raise MannequinError("genre : femme, homme ou neutre")
@@ -78,9 +101,13 @@ async def resolve_create_mannequin(
     for settings in providers:
         try:
             client = await client_factory(settings)
-            # Le genre choisi est dit explicitement au modèle, avant la description libre.
-            prompt = SCENE_FRAME + text if gender == "neutre" else FRAME + _GENDER_EN[gender] + text
-            raw = await client.generate_image(prompt)
+            if anchor is not None:
+                persona = PERSONA_SCENE_INSTRUCTION if gender == "neutre" else PERSONA_INSTRUCTION
+                raw = await client.edit_image(persona + text, [ImageInput(anchor)])
+            else:
+                # Le genre choisi est dit explicitement au modèle, avant la description.
+                frame = SCENE_FRAME if gender == "neutre" else FRAME + _GENDER_EN[gender]
+                raw = await client.generate_image(frame + text)
         except ProviderError as exc:
             failures.append(f"{settings.name} : {exc.kind.value} — {exc.detail}")
             continue

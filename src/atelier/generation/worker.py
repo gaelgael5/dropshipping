@@ -52,6 +52,9 @@ MAX_GARMENT_PHOTOS = 4  # visuel choisi + autres vues du vêtement, les plus gra
 # aucun vêtement généré ne ressemblait aux photos d'origine). Sans elle, le modèle ne
 # sait pas quelle image montre quoi et réinvente un vêtement d'après la description.
 # Les images partent dans cet ordre : vêtement (une ou plusieurs vues), puis personne.
+# Lieu et pose (demande de Gael, 23 décembre 2026) : le mannequin est un profil ; ses
+# annonces se reconnaissent au même décor, avec une pose qui varie un peu d'une photo à
+# l'autre. Le lieu de la référence l'emporte sur le « fond » que demanderait le prompt.
 EDIT_INSTRUCTION = (
     "The first {n} image(s) are product photos of ONE garment. The LAST image is the"
     " person to dress. Create a new photo of this exact person (same face, hair, skin tone"
@@ -60,6 +63,10 @@ EDIT_INSTRUCTION = (
     " neckline, same sleeves, same hem, same stitching, ribbing and every visible detail."
     " Do not redesign, simplify, restyle or recolour the garment. Ignore the people,"
     " poses, other clothes and backgrounds of the product photos; keep only the garment."
+    " Keep the SAME PLACE as the last image: same room, background, decor and light (this"
+    " person always takes photos there), whatever the direction below says about the"
+    " background. Make the pose slightly different and natural, as a real person never"
+    " stands exactly the same way twice: never an exact copy, never a dramatic change."
     " Additional direction: "
 )
 

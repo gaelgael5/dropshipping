@@ -6,6 +6,7 @@ CRUD, avec les photos déjà générées rattachées à leur prompt.
 
 from __future__ import annotations
 
+import asyncio
 from dataclasses import dataclass
 
 import asyncpg
@@ -118,5 +119,19 @@ async def resolve_generate_from_template(
         raise MannequinError(f"modèle n° {template_id} introuvable")
     label = f"{template.name} — n° {template.photo_count + 1}"
     return await resolve_create_mannequin(
-        pool, store, client_factory, label, template.description, template.gender, template_id
+        pool, store, client_factory, label, template.description, template.gender, template_id,
+        await _anchor(pool, store, template_id),
+    )  # fmt: skip
+
+
+async def _anchor(pool: asyncpg.Pool, store: ImageStore, template_id: int) -> bytes | None:
+    # La photo par défaut du profil s'il en a une (celle que Gael a retenue), sinon la plus
+    # ancienne : c'est elle qui fixe le visage et le lieu des suivantes.
+    path = await pool.fetchval(
+        "SELECT file_path FROM reference_photos WHERE template_id = $1"
+        " ORDER BY is_default DESC, id LIMIT 1",
+        template_id,
     )
+    if path is None:
+        return None
+    return await asyncio.to_thread(store.resolve(path).read_bytes)
