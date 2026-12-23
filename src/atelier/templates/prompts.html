@@ -7,6 +7,17 @@ Le format de la réponse est fixé par l'atelier : titre et description en fran�
 dans l'arbre), taille de colis, expédition depuis l'Europe et prompt photo. Seuls les champs encore vides sont remplis.</p>
 {% if error %}<p class="msg msg-err" role="alert">{{ error[:1]|upper }}{{ error[1:] }}.</p>{% endif %}
 
+<h2>Automatisation</h2>
+<form method="post" action="/prompts/automation" class="automation">
+  <p class="small muted">Étapes d'un article : lecture de la page → complétion de la fiche par l'IA (catégorie, puis choix du mannequin)
+    → photo portée. Case cochée : l'étape s'enchaîne seule. Case décochée : pas à pas, vous la lancez depuis l'article.</p>
+  <label><input type="checkbox" name="auto_completion"{% if automation.auto_completion %} checked{% endif %}>
+    Compléter la fiche par l'IA dès que la page est lue</label>
+  <label><input type="checkbox" name="auto_photo"{% if automation.auto_photo %} checked{% endif %}>
+    Générer la photo portée dès que la fiche est complétée et qu'un mannequin correspond à sa catégorie</label>
+  <button type="submit">Enregistrer</button>
+</form>
+
 <h2>Sites</h2>
 {% if hosts %}
 <div class="table-wrap">

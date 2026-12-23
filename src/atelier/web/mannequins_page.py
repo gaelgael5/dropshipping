@@ -8,6 +8,8 @@ from typing import Annotated, Any
 from fastapi import APIRouter, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from atelier.completion.service import db_category_paths
+from atelier.images import mannequin_choice as choice
 from atelier.images import mannequin_templates as tpl
 from atelier.images import repository as repo
 from atelier.images.mannequins import MannequinError
@@ -37,6 +39,8 @@ async def _page(request: Request, error: str | None = None, status: int = 200) -
     async with request.app.state.pool.acquire() as conn:
         references = await repo.db_list_references(conn)
         templates_list = await tpl.db_list_templates(conn)
+        category_paths = await db_category_paths(conn)
+        linked = await choice.db_template_categories(conn)
 
     def card(r: repo.ReferenceRow) -> dict[str, Any]:
         return {"ref": r, "url": store.url_for(r.file_path),
@@ -50,6 +54,9 @@ async def _page(request: Request, error: str | None = None, status: int = 200) -
     context = {
         "templates_list": templates_list, "by_template": by_template, "manual": manual,
         "defaults": defaults, "genders": GENDERS, "error": error,
+        "category_paths": category_paths, "linked": linked,
+        # Qui détient chaque catégorie : une case prise par un autre profil est grisée.
+        "owner": {c: t.name for t in templates_list for c in linked.get(t.id, [])},
     }  # fmt: skip
     return templates.TemplateResponse(request, "references.html", context, status_code=status)
 
@@ -86,6 +93,18 @@ async def update_template(
         await tpl.resolve_update_template(
             request.app.state.pool, template_id, name, gender, description
         )
+    except MannequinError as exc:
+        return await _page(request, _sentence(exc), 422)
+    return _done()
+
+
+@router.post("/references/templates/{template_id:int}/categories", response_model=None)
+async def set_template_categories(
+    request: Request, template_id: int, category_id: Annotated[list[int] | None, Form()] = None
+) -> Response:
+    try:
+        async with request.app.state.pool.acquire() as conn:
+            await choice.db_set_template_categories(conn, template_id, category_id or [])
     except MannequinError as exc:
         return await _page(request, _sentence(exc), 422)
     return _done()

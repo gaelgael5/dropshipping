@@ -14,6 +14,7 @@ import structlog
 
 from atelier.candidates.repository import _Conn
 from atelier.images import repository as repo
+from atelier.images.mannequin_choice import db_profile_photo
 from atelier.images.mannequins import (
     MAX_DESCRIPTION,
     ClientFactory,
@@ -125,13 +126,10 @@ async def resolve_generate_from_template(
 
 
 async def _anchor(pool: asyncpg.Pool, store: ImageStore, template_id: int) -> bytes | None:
-    # La photo par défaut du profil s'il en a une (celle que Gael a retenue), sinon la plus
-    # ancienne : c'est elle qui fixe le visage et le lieu des suivantes.
-    path = await pool.fetchval(
-        "SELECT file_path FROM reference_photos WHERE template_id = $1"
-        " ORDER BY is_default DESC, id LIMIT 1",
-        template_id,
-    )
-    if path is None:
+    # Même photo que celle qui sert de mannequin aux photos portées (une seule règle) :
+    # c'est elle qui fixe le visage et le lieu des photos suivantes du profil.
+    async with pool.acquire() as conn:
+        photo = await db_profile_photo(conn, template_id)
+    if photo is None:
         return None
-    return await asyncio.to_thread(store.resolve(path).read_bytes)
+    return await asyncio.to_thread(store.resolve(photo.file_path).read_bytes)

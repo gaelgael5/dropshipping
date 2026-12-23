@@ -15,6 +15,7 @@ from typing import Any
 import asyncpg
 import structlog
 
+from atelier.completion.next_step import resolve_after_completion
 from atelier.completion.service import (
     ClientFactory,
     CompletionRefusedError,
@@ -82,6 +83,8 @@ async def _complete(
     detail = ("champs remplis : " + ", ".join(written)) if written else "aucun champ rempli"
     if outcome.notes:
         detail += " — " + " ; ".join(outcome.notes)
+    if inputs.candidate_id is not None:
+        detail += " — " + await resolve_after_completion(pool, inputs.candidate_id)
     result = {**outcome.as_dict(), "written": written, "prompt_id": prompt.prompt_id,
               "prompt_version": prompt.version}  # fmt: skip
     await _db_finish(pool, claim, "faite", detail[:1000], result)

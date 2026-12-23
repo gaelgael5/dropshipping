@@ -148,9 +148,12 @@ async def _db_keep_source(
 async def _db_queue_completion(pool: asyncpg.Pool, claim: _Claim) -> None:
     # Mise en file seulement si le site a un prompt associé : sans prompt, la fiche
     # reste telle que la lecture l'a produite (la complétion est un complément).
+    # Et seulement si la complétion est en mode automatique (case de la page Prompts) ;
+    # en pas à pas, Gael la lance lui-même depuis l'article.
     queued = await pool.fetchval(
         "UPDATE pushed_pages SET completion_status = 'en_attente', completion_detail = NULL"
         " WHERE id = $1 AND EXISTS (SELECT 1 FROM site_prompts WHERE host = $2)"
+        " AND (SELECT auto_completion FROM automation_settings WHERE id = 1)"
         " RETURNING 1",
         claim.page_id, claim.host,
     )  # fmt: skip

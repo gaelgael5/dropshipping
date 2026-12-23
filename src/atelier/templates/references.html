@@ -39,7 +39,8 @@
 <div class="page-head"><h1>Mannequins</h1></div>
 <p class="muted small">Les mannequins portent les vêtements dans les photos générées. Chaque <strong>modèle de génération</strong>
 est un prompt (genre + description) qui produit autant de photos que vous voulez ; vous pouvez aussi <strong>déposer une photo à la main</strong>.
-La photo portée prend le mannequin <strong>par défaut du genre de l'article</strong> (champ « Genre » de la fiche).
+La photo portée prend le profil <strong>associé à la catégorie de l'article</strong> (la plus précise, sinon un parent),
+avec sa photo par défaut, sinon sa plus ancienne. Un profil « neutre » photographie l'article <strong>posé</strong>, sans personne.
 Défaut femme : <strong>{{ defaults.get("femme", "aucun") }}</strong> · défaut homme : <strong>{{ defaults.get("homme", "aucun") }}</strong>
 · défaut neutre : <strong>{{ defaults.get("neutre", "aucun") }}</strong>. Un article de genre <strong>neutre</strong> est photographié
 <strong>sans personne</strong>, posé dans une mise en scène « neutre » (sol, table, drap…).</p>
@@ -70,6 +71,22 @@ Défaut femme : <strong>{{ defaults.get("femme", "aucun") }}</strong> · défaut
     {% endif %}
   </details>
   <p class="small">{{ t.description }}</p>
+  <details class="small">
+    {% set mine = linked.get(t.id, []) %}
+    <summary>Catégories : {% if mine %}{% for c in category_paths if c.id in mine %}<span class="badge">{{ c.path }}</span> {% endfor %}
+      — photo <strong>{{ "posée (sans personne)" if t.gender == "neutre" else "portée" }}</strong>{% else %}<span class="muted">aucune — ce profil n'est jamais choisi automatiquement</span>{% endif %}</summary>
+    {% if category_paths %}
+    <form method="post" action="/references/templates/{{ t.id }}/categories" class="category-checks">
+      <p class="muted">Un article de ces catégories (ou de leurs sous-catégories sans profil propre) prend ce mannequin. Une catégorie n'a qu'un profil.</p>
+      {% for c in category_paths %}
+      {% set other = owner.get(c.id) if c.id not in mine else None %}
+      <label><input type="checkbox" name="category_id" value="{{ c.id }}"{% if c.id in mine %} checked{% endif %}{% if other %} disabled{% endif %}>
+        {{ c.path }}{% if other %} <span class="muted">({{ other }})</span>{% endif %}</label>
+      {% endfor %}
+      <button type="submit">Enregistrer les catégories</button>
+    </form>
+    {% else %}<p class="muted">Aucune catégorie : créez l'arbre sur la page Catégories.</p>{% endif %}
+  </details>
   <div class="form-row">
     <form method="post" action="/references/templates/{{ t.id }}/generate"
           onsubmit="this.querySelector('button').disabled = true; this.querySelector('button').textContent = 'Génération en cours (jusqu\'à une minute)…';">

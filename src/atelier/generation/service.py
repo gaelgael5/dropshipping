@@ -10,7 +10,7 @@ import structlog
 from atelier.candidates.repository import _Conn
 from atelier.generation import repository as repo
 from atelier.generation.order import db_get_order
-from atelier.images.repository import db_get_default_reference
+from atelier.images.mannequin_choice import db_pick_for_candidate
 
 log = structlog.get_logger(__name__)
 
@@ -28,6 +28,8 @@ class GenerationForm:
     source_photo_id: int | None
     reference_id: int | None
     prompt: str
+    # Pourquoi ce mannequin est proposé, ou pourquoi aucun ne l'est (montré tel quel).
+    reference_note: str = ""
 
 
 async def db_generation_form(
@@ -52,11 +54,12 @@ async def db_generation_form(
             "SELECT id, label, gender, is_default FROM reference_photos ORDER BY id DESC"
         )
     ]
-    # Mannequin proposé : le défaut du genre de l'article (fiche master), décision du
-    # 21 décembre 2026. Même choix pour l'écran et pour l'outil MCP (formulaire commun).
-    gender = await conn.fetchval("SELECT gender FROM candidates WHERE id = $1", candidate_id)
-    default = await db_get_default_reference(conn, gender)
-    default_ref = default.id if default else None
+    # Mannequin proposé : déduit de la catégorie de l'article (décision du 23 décembre
+    # 2026, remplace le défaut du genre). Aucun repli : sans profil pour la catégorie,
+    # rien n'est présélectionné et la raison est montrée. Même choix pour l'écran et
+    # pour l'outil MCP (formulaire commun).
+    pick = await db_pick_for_candidate(conn, candidate_id)
+    default_ref = pick.reference.id if pick.reference else None
     prompt = await conn.fetchval("SELECT photo_prompt FROM candidates WHERE id = $1", candidate_id)
     # Visuel proposé par défaut : le plus grand (une vignette de 220 px donne au modèle
     # trop peu de détails pour reproduire fidèlement le vêtement).
@@ -76,7 +79,7 @@ async def db_generation_form(
         if row is not None:
             default_ref, prompt = row["reference_id"], row["prompt"]
             source = row["source_photo_id"] or source
-    return GenerationForm(visuals, references, source, default_ref, prompt or "")
+    return GenerationForm(visuals, references, source, default_ref, prompt or "", pick.reason)
 
 
 @dataclass(frozen=True)
@@ -99,6 +102,7 @@ async def resolve_request_generation(
 async def resolve_request_generation_once(
     pool: asyncpg.Pool, candidate_id: int, source_photo_id: int | None,
     reference_id: int | None, prompt: str, reuse_identical: bool = True,
+    no_reference_reason: str = "",
 ) -> GenerationRequest:  # fmt: skip
     """Avec reuse_identical, un appel répété aux mêmes entrées rend le traitement
     existant (en file, en cours ou réussi) au lieu d'en créer un second. L'écran
@@ -123,8 +127,10 @@ async def resolve_request_generation_once(
             "SELECT 1 FROM reference_photos WHERE id = $1", reference_id
         ):
             raise GenerationRequestError(
-                "aucun mannequin de référence : créez-en un (page Mannequins)"
-            )
+                f"aucun mannequin : {no_reference_reason}" if no_reference_reason else
+                "choisissez un mannequin (page Mannequins : associez un profil à la"
+                " catégorie de l'article pour qu'il soit proposé)"
+            )  # fmt: skip
         if not clean_prompt:
             raise GenerationRequestError(
                 "prompt vide : renseignez « Prompt de génération de photo »"

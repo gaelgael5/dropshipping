@@ -266,7 +266,7 @@ async def test_deleted_source_fails_with_clear_reason(world: World) -> None:
     [
         ("no_visual", "aucun visuel source"),
         ("foreign_visual", "visuel source de cette candidate"),
-        ("no_reference", "référence"),
+        ("no_reference", "choisissez un mannequin"),
         ("empty_prompt", "prompt vide"),
         ("no_order", "fournisseur principal non choisi"),
     ],

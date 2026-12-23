@@ -30,7 +30,9 @@ SYSTEM_PROMPT = (
     " Écris en français. N'invente aucune caractéristique : si une information est"
     " absente ou incertaine, mets null. Ne propose que les champs listés comme à"
     " compléter. Pour category_id, choisis UNIQUEMENT un identifiant de la liste des"
-    " catégories fournie, ou null si aucune ne convient. Réponds UNIQUEMENT par un objet"
+    " catégories fournie, ou null si aucune ne convient, et explique ce choix en une"
+    " phrase dans category_reason : la catégorie décide du mannequin et du mode de photo"
+    " (porté ou posé). Réponds UNIQUEMENT par un objet"
     " JSON conforme au schéma donné, sans texte autour."
 )
 
@@ -52,6 +54,9 @@ class Proposal(BaseModel):
     parcel_size: str | None = None
     ships_from_europe: bool | None = None
     photo_prompt: str | None = None
+    # Pourquoi cette catégorie (ou pourquoi aucune) : journalisé et montré, jamais écrit
+    # dans la fiche. Sans elle, un article non classé ne dirait pas pourquoi il s'arrête.
+    category_reason: str | None = None
 
 
 OUTPUT_SCHEMA = Proposal.model_json_schema()
@@ -104,6 +109,8 @@ def parse_proposal(
                 continue
             if parsed is not None:
                 values[name] = parsed
+    if "category_id" in wanted and proposal.category_reason:
+        notes.append(f"raison de la catégorie : {proposal.category_reason.strip()[:300]}")
     ignored = sorted(n for n in FILLABLE if n not in wanted and getattr(proposal, n) is not None)
     if ignored:
         notes.append("champs déjà remplis, non modifiés : " + ", ".join(ignored))

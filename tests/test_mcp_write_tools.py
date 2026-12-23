@@ -161,16 +161,20 @@ async def test_generation_start_is_idempotent_and_status_readable(
     error, text = await _call(ctx, "start_photo_generation", {"candidate_id": cid})
     assert error and "aucun visuel source" in text
     await resolve_add_candidate_photo(migrated_pool, ctx.store, cid, make_image_bytes())
-    await resolve_add_reference(
+    ref = await resolve_add_reference(
         migrated_pool, ctx.store, "Mannequin", make_image_bytes((30, 60)), "femme"
     )
     async with migrated_pool.acquire() as conn:
         await db_set_order(conn, "image", "gemini", None)
-    _, first = await _call(ctx, "start_photo_generation", {"candidate_id": cid})
-    _, again = await _call(ctx, "start_photo_generation", {"candidate_id": cid})
+    # Article non classé : aucun mannequin proposé, on s'arrête avec la raison.
+    error, text = await _call(ctx, "start_photo_generation", {"candidate_id": cid})
+    assert error and "non classé" in text
+    args = {"candidate_id": cid, "reference_id": ref.id}
+    _, first = await _call(ctx, "start_photo_generation", args)
+    _, again = await _call(ctx, "start_photo_generation", args)
     assert first["already_requested"] is False and again == {**first, "already_requested": True}
     assert ctx.wakeup is not None and ctx.wakeup.is_set()
-    _, other = await _call(ctx, "start_photo_generation", {"candidate_id": cid, "prompt": "autre"})
+    _, other = await _call(ctx, "start_photo_generation", {**args, "prompt": "autre"})
     assert other["job_id"] != first["job_id"]
     _, status = await _call(ctx, "get_generation_status", {"job_id": first["job_id"]})
     assert (

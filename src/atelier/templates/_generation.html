@@ -14,9 +14,11 @@
     </label>
     <label>Photo de référence
       <select name="reference_id">
+        {% if gen_form.reference_id is none %}<option value="" selected>— choisir un mannequin —</option>{% endif %}
         {% for id, label in gen_form.references %}<option value="{{ id }}"{% if id == gen_form.reference_id %} selected{% endif %}>{{ label }}</option>{% endfor %}
       </select>
     </label>
+    {% if gen_form.reference_note and not replaying %}<p class="small {{ 'muted' if gen_form.reference_id else 'msg msg-error' }}">Mannequin : {{ gen_form.reference_note }}</p>{% endif %}
     <label>Prompt
       <textarea name="prompt" rows="4">{{ gen_values.get("prompt", gen_form.prompt) }}</textarea>
     </label>

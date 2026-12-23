@@ -97,7 +97,13 @@ async def _start_generation(ctx: ToolContext, args: dict[str, Any]) -> Any:
     prompt = _text(args, "prompt", required=False)
     try:
         request = await resolve_request_generation_once(
-            ctx.pool, cid, source, reference, defaults.prompt if prompt is None else prompt
+            ctx.pool,
+            cid,
+            source,
+            reference,
+            defaults.prompt if prompt is None else prompt,
+            # Pas de mannequin pour la catégorie : refus avec la raison (pas de repli).
+            no_reference_reason=defaults.reference_note,
         )
     except GenerationRequestError as exc:
         raise ToolInputError(str(exc)) from None

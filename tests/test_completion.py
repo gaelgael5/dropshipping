@@ -410,3 +410,59 @@ async def test_rename_and_delete_prompt_refused_while_a_site_uses_it(
         error, text = await _call(ctx, name, args)
         assert error and "introuvable" in text
     assert other["prompt_id"] != pid
+
+
+async def test_completion_picks_mannequin_by_category_or_stops_and_auto_photo(
+    migrated_pool: asyncpg.Pool, store: ImageStore
+) -> None:
+    from atelier.images import mannequin_choice, mannequin_templates
+    from atelier.images.photos import resolve_add_reference
+
+    pulls = await migrated_pool.fetchval(
+        "INSERT INTO categories (label) VALUES ('Pulls') RETURNING id"
+    )
+    robes = await migrated_pool.fetchval(
+        "INSERT INTO categories (label) VALUES ('Robes') RETURNING id"
+    )
+    tid = await mannequin_templates.resolve_create_template(
+        migrated_pool, "Chloé", "femme", "Femme"
+    )
+    ref = await resolve_add_reference(
+        migrated_pool, store, "Chloé — n° 1", make_image_bytes(), "femme", tid
+    )
+    async with migrated_pool.acquire() as conn:
+        await mannequin_choice.db_set_template_categories(conn, tid, [pulls])
+        await db_set_order(conn, "image", "gemini", None)
+    await migrated_pool.execute("UPDATE automation_settings SET auto_photo = true")
+    page_id = await _setup(migrated_pool, store)
+    answer = {**ANSWER, "category_id": pulls, "category_reason": "c'est un pull"}
+    await worker.resolve_complete_next(migrated_pool, store, factory({"gemini": FakeText(answer)}))
+    page = await _page(migrated_pool, page_id)
+    detail = page["completion_detail"]
+    assert "raison de la catégorie : c'est un pull" in detail
+    assert "mannequin : Chloé pour Pulls (porté)" in detail and "photo portée lancée" in detail
+    job = await migrated_pool.fetchrow("SELECT reference_id, prompt FROM generation_jobs")
+    assert (job["reference_id"], job["prompt"]) == (ref.id, "Pull vert porté")
+    # Catégorie sans profil : arrêt journalisé, aucune photo demandée.
+    await migrated_pool.execute(
+        "UPDATE candidates SET category_id = NULL, photo_prompt = NULL, title = NULL"
+    )
+    async with migrated_pool.acquire() as conn:
+        await worker.db_requeue_completion(conn, page_id)
+    await worker.resolve_complete_next(
+        migrated_pool, store, factory({"gemini": FakeText({**ANSWER, "category_id": robes})})
+    )
+    assert (
+        "arrêt : aucun mannequin pour Robes"
+        in (await _page(migrated_pool, page_id))["completion_detail"]
+    )
+    assert await migrated_pool.fetchval("SELECT count(*) FROM generation_jobs") == 1
+
+
+async def test_step_by_step_mode_does_not_queue_completion(
+    migrated_pool: asyncpg.Pool, store: ImageStore
+) -> None:
+    await migrated_pool.execute("UPDATE automation_settings SET auto_completion = false")
+    page_id = await _setup(migrated_pool, store)
+    page = await _page(migrated_pool, page_id)
+    assert page["candidate_id"] is not None and page["completion_status"] is None

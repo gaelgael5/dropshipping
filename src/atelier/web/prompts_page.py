@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import APIRouter, Form, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
 
+from atelier.automation import Automation, db_get_automation, db_set_automation
 from atelier.completion.worker import db_requeue_completion
 from atelier.prompts import service as prompts
 from atelier.reading.service import ReadingConfigError, db_list_configs
@@ -21,10 +22,12 @@ async def _page(request: Request, error: str | None = None) -> HTMLResponse:
         versions = await prompts.db_list_versions(conn)
         sites = await prompts.db_site_prompts(conn)
         hosts = sorted({c.host for c in await db_list_configs(conn, None)} | set(sites))
+        automation = await db_get_automation(conn)
     grouped: dict[int, list[prompts.PromptVersion]] = {}
     for v in versions:
         grouped.setdefault(v.prompt_id, []).append(v)
-    context = {"prompts": grouped, "sites": sites, "hosts": hosts, "error": error}
+    context = {"prompts": grouped, "sites": sites, "hosts": hosts, "error": error,
+               "automation": automation}  # fmt: skip
     return templates.TemplateResponse(
         request, "prompts.html", context, status_code=400 if error else 200
     )
@@ -33,6 +36,18 @@ async def _page(request: Request, error: str | None = None) -> HTMLResponse:
 def _who(request: Request) -> str | None:
     account = request.state.account
     return account.label if account else None
+
+
+@router.post("/prompts/automation", response_model=None)
+async def save_automation(
+    request: Request, auto_completion: Annotated[str, Form()] = "",
+    auto_photo: Annotated[str, Form()] = "",
+) -> Response:  # fmt: skip
+    # Case décochée = champ absent du formulaire : absent vaut « pas à pas ».
+    settings = Automation(auto_completion == "on", auto_photo == "on")
+    async with request.app.state.pool.acquire() as conn:
+        await db_set_automation(conn, settings)
+    return RedirectResponse("/prompts", status_code=303)
 
 
 @router.get("/prompts")

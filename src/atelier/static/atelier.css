@@ -220,3 +220,7 @@ body.wide .content { max-width: none; }
   .articles-layout { grid-template-columns: minmax(0, 1fr); }
   .articles-list, .article-detail { max-height: none; overflow: visible; }
 }
+
+/* Cases à cocher en colonne : catégories d'un profil de mannequin, automatisation. */
+.category-checks, .automation { display: flex; flex-direction: column; gap: 0.3rem; align-items: flex-start; }
+.category-checks label, .automation label { display: flex; gap: 0.4rem; align-items: baseline; }
