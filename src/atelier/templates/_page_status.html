@@ -1,4 +1,11 @@
 {# État d'une page poussée (analyse puis complétion IA) et ses relances. Attend « p ». #}
+{% if p.analysis_status in ('en_attente', 'en_cours') or p.completion_status in ('en_attente', 'en_cours') %}
+{# Travail en cours : on demande toutes les 4 s si l'état a changé, et l'écran se recharge
+   seul quand c'est prêt (demande de Gael). Pas de sondage pendant une saisie : le
+   rechargement ferait perdre ce qui est en train d'être tapé. #}
+<span hidden hx-get="/pages/{{ p.id }}/progress?{{ {'a': p.analysis_status, 'c': p.completion_status or ''} | urlencode }}"
+      hx-trigger="every 4s [!document.activeElement.matches('input, textarea, select')]" hx-swap="none"></span>
+{% endif %}
 <div class="page-status">
   <span class="small muted">Analyse</span>
   <span class="badge {{ 'badge-ok' if p.analysis_status == 'annonce_creee' else ('badge-err' if p.analysis_status in analysis_alerts else '') }}">{{ analysis_labels[p.analysis_status] }}</span>

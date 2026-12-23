@@ -184,3 +184,24 @@ async def test_delete_page_refused_when_linked_or_running(
         refused = await client.post(f"/pages/{page_id}/delete")
         assert refused.status_code == 409, page_id
     assert await migrated_pool.fetchval("SELECT count(*) FROM pushed_pages") == 2
+
+
+async def test_running_work_polls_and_reloads_when_status_changes(
+    client: httpx.AsyncClient, migrated_pool: asyncpg.Pool
+) -> None:
+    cid = await _candidate(migrated_pool, "Robe", OWNER_CAPTURER_ID, "2027-01-10T10:00Z")
+    pid = await _page(migrated_pool, "https://boutique.test/1", cid)
+    await migrated_pool.execute(
+        "UPDATE pushed_pages SET completion_status = 'en_cours' WHERE id = $1", pid
+    )
+    poll = f'hx-get="/pages/{pid}/progress?a=annonce_creee&amp;c=en_cours"'
+    assert poll in (await client.get(f"/articles/c/{cid}")).text
+    url = f"/pages/{pid}/progress?a=annonce_creee&c=en_cours"
+    still = await client.get(url)
+    assert still.status_code == 204 and "hx-refresh" not in still.headers
+    await migrated_pool.execute(
+        "UPDATE pushed_pages SET completion_status = 'faite' WHERE id = $1", pid
+    )
+    assert (await client.get(url)).headers["hx-refresh"] == "true"
+    assert "/progress" not in (await client.get(f"/articles/c/{cid}")).text  # plus de sondage
+    assert (await client.get("/pages/999/progress?a=x")).headers["hx-refresh"] == "true"

@@ -64,6 +64,17 @@ async def relaunch_analysis(request: Request, page_id: int) -> Response:
     return Response(status_code=303, headers={"Location": await article_location(request, page_id)})
 
 
+@router.get("/pages/{page_id:int}/progress", response_model=None)
+async def page_progress(request: Request, page_id: int, a: str = "", c: str = "") -> Response:
+    """204 tant que l'analyse et la complétion n'ont pas bougé ; sinon l'écran se recharge."""
+    async with request.app.state.pool.acquire() as conn:
+        page = await db_get_page(conn, page_id)
+    # Page disparue : rechargement aussi, l'écran affichera qu'elle n'existe plus.
+    if page is None or (page.analysis_status, page.completion_status or "") != (a, c):
+        return Response(status_code=200, headers={"HX-Refresh": "true"})
+    return Response(status_code=204)
+
+
 @router.post("/pages/{page_id:int}/delete", response_model=None)
 async def delete_page(request: Request, page_id: int) -> Response:
     try:
